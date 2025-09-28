@@ -1,0 +1,2481 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Broker Account Summary - Terminal</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;700&display=swap');
+
+    :root {
+      /* Hacker theme colors */
+      --bg-color: #0a0a0a;
+      --card-bg: #111111;
+      --text-color: #00ff41;
+      --text-secondary: #00cc33;
+      --border-color: #003300;
+      --input-bg: #1a1a1a;
+      --button-primary: #00ff41;
+      --button-primary-hover: #00cc33;
+      --button-secondary: #333333;
+      --button-secondary-hover: #444444;
+      --success-color: #00ff41;
+      --error-color: #ff0033;
+      --warning-color: #ffff00;
+      --table-stripe: #0d0d0d;
+      --filter-bg: #1a1a1a;
+      --shadow: rgba(0, 255, 65, 0.1);
+      --glow: 0 0 5px rgba(0, 255, 65, 0.3);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: 'JetBrains Mono', monospace;
+      background-color: var(--bg-color);
+      color: var(--text-color);
+      margin: 0;
+      padding: 20px;
+      background-image:
+        radial-gradient(circle at 25% 25%, #003300 0%, transparent 50%),
+        radial-gradient(circle at 75% 75%, #001100 0%, transparent 50%);
+      min-height: 100vh;
+    }
+
+    .container {
+      max-width: 1200px;
+      margin: 0 auto;
+    }
+
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 20px;
+      border-bottom: 1px solid var(--border-color);
+      padding-bottom: 15px;
+    }
+
+    h1 {
+      color: var(--text-color);
+      margin: 0;
+      text-shadow: var(--glow);
+      font-weight: 700;
+      letter-spacing: 1px;
+    }
+
+    h1::before {
+      content: ">>> ";
+      color: var(--success-color);
+    }
+
+    .theme-toggle {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 14px;
+    }
+
+    .theme-switch {
+      position: relative;
+      display: inline-block;
+      width: 48px;
+      height: 24px;
+    }
+
+    .theme-switch input {
+      opacity: 0;
+      width: 0;
+      height: 0;
+    }
+
+    .theme-slider {
+      position: absolute;
+      cursor: pointer;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background-color: var(--border-color);
+      transition: .4s;
+      border-radius: 24px;
+      border: 1px solid var(--success-color);
+    }
+
+    .theme-slider:before {
+      position: absolute;
+      content: "";
+      height: 18px;
+      width: 18px;
+      left: 3px;
+      bottom: 2px;
+      background-color: var(--success-color);
+      transition: .4s;
+      border-radius: 50%;
+      box-shadow: var(--glow);
+    }
+
+    input:checked+.theme-slider:before {
+      transform: translateX(24px);
+    }
+
+    .card {
+      background-color: var(--card-bg);
+      border-radius: 8px;
+      box-shadow: 0 2px 4px var(--shadow);
+      border: 1px solid var(--border-color);
+      padding: 20px;
+      margin-bottom: 20px;
+      position: relative;
+    }
+
+    .card::before {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 2px;
+      background: linear-gradient(90deg, transparent, var(--success-color), transparent);
+      opacity: 0.5;
+    }
+
+    h2 {
+      margin-top: 0;
+      color: var(--text-color);
+      font-weight: 700;
+      text-shadow: var(--glow);
+    }
+
+    h2::before {
+      content: "[+] ";
+      color: var(--success-color);
+    }
+
+    .file-upload-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+      gap: 15px;
+      margin-bottom: 20px;
+    }
+
+    .file-upload-box {
+      border: 1px solid var(--border-color);
+      border-radius: 8px;
+      padding: 15px;
+      background-color: var(--card-bg);
+      transition: border-color 0.3s;
+    }
+
+    .file-upload-box:hover {
+      border-color: var(--success-color);
+      box-shadow: var(--glow);
+    }
+
+    .file-upload-box h3 {
+      margin-top: 0;
+      margin-bottom: 10px;
+      font-size: 16px;
+      color: var(--text-color);
+      font-weight: 700;
+    }
+
+    .file-upload-box h3::before {
+      content: "▶ ";
+      color: var(--success-color);
+    }
+
+    .success-message {
+      color: var(--success-color);
+      font-size: 14px;
+      margin-top: 8px;
+      text-shadow: var(--glow);
+    }
+
+    .error-message {
+      color: var(--error-color);
+      font-size: 14px;
+      margin-top: 8px;
+      text-shadow: 0 0 5px rgba(255, 0, 51, 0.5);
+    }
+
+    button {
+      width: 100%;
+      background-color: var(--button-primary);
+      color: #000000;
+      border: none;
+      padding: 12px;
+      border-radius: 4px;
+      font-size: 16px;
+      cursor: pointer;
+      font-weight: 700;
+      font-family: 'JetBrains Mono', monospace;
+      transition: all 0.3s;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+    }
+
+    button:hover {
+      background-color: var(--button-primary-hover);
+      box-shadow: var(--glow);
+      transform: translateY(-1px);
+    }
+
+    button:disabled {
+      background-color: #333;
+      color: #666;
+      cursor: not-allowed;
+      transform: none;
+      box-shadow: none;
+    }
+
+    input[type="file"] {
+      background-color: var(--input-bg);
+      color: var(--text-color);
+      border: 1px solid var(--border-color);
+      border-radius: 4px;
+      padding: 8px;
+      width: 100%;
+      font-family: 'JetBrains Mono', monospace;
+    }
+
+    input[type="file"]:focus {
+      border-color: var(--success-color);
+      box-shadow: var(--glow);
+      outline: none;
+    }
+
+    .status {
+      margin-top: 15px;
+      padding: 10px;
+      background-color: var(--filter-bg);
+      border-radius: 4px;
+      font-size: 14px;
+      border: 1px solid var(--border-color);
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 15px;
+      background-color: var(--card-bg);
+      border: 1px solid var(--border-color);
+    }
+
+    th,
+    td {
+      border: 1px solid var(--border-color);
+      padding: 8px;
+      text-align: left;
+      color: var(--text-color);
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 13px;
+    }
+
+    th {
+      background-color: var(--filter-bg);
+      font-weight: 700;
+      color: var(--success-color);
+      text-transform: uppercase;
+      letter-spacing: 1px;
+    }
+
+    tr:nth-child(even) {
+      background-color: var(--table-stripe);
+    }
+
+    tr:hover {
+      background-color: rgba(0, 255, 65, 0.05);
+    }
+
+    .search-container {
+      margin-bottom: 15px;
+      display: flex;
+      gap: 10px;
+    }
+
+    .search-input {
+      flex-grow: 1;
+      padding: 8px;
+      border: 1px solid var(--border-color);
+      border-radius: 4px;
+      box-sizing: border-box;
+      font-size: 14px;
+      background-color: var(--input-bg);
+      color: var(--text-color);
+      font-family: 'JetBrains Mono', monospace;
+    }
+
+    .search-input:focus {
+      border-color: var(--success-color);
+      box-shadow: var(--glow);
+      outline: none;
+    }
+
+    .search-input::placeholder {
+      color: #666;
+    }
+
+    .download-button {
+      background-color: var(--success-color);
+      margin-top: 15px;
+    }
+
+    .download-button:hover {
+      background-color: var(--button-primary-hover);
+    }
+
+    .filter-button {
+      background-color: var(--button-secondary);
+      color: var(--text-color);
+      border: none;
+      padding: 8px 15px;
+      border-radius: 4px;
+      cursor: pointer;
+      font-weight: 400;
+      width: auto;
+      font-family: 'JetBrains Mono', monospace;
+      border: 1px solid var(--border-color);
+    }
+
+    .filter-button:hover {
+      background-color: var(--button-secondary-hover);
+      border-color: var(--success-color);
+    }
+
+    .filter-button.active {
+      background-color: var(--button-primary);
+      color: #000000;
+      border-color: var(--success-color);
+    }
+
+    .filter-section {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 15px;
+      margin-bottom: 15px;
+      background-color: var(--filter-bg);
+      padding: 15px;
+      border-radius: 8px;
+      border: 1px solid var(--border-color);
+    }
+
+    .filter-group {
+      flex: 1;
+      min-width: 200px;
+    }
+
+    .filter-group h3 {
+      margin-top: 0;
+      margin-bottom: 10px;
+      font-size: 14px;
+      color: var(--text-color);
+      font-weight: 700;
+    }
+
+    .filter-group h3::before {
+      content: "◇ ";
+      color: var(--success-color);
+    }
+
+    .filter-group label {
+      display: block;
+      margin-bottom: 5px;
+      font-size: 12px;
+      color: var(--text-secondary);
+    }
+
+    .filter-input {
+      width: 100%;
+      padding: 8px;
+      border: 1px solid var(--border-color);
+      border-radius: 4px;
+      box-sizing: border-box;
+      font-size: 14px;
+      margin-bottom: 10px;
+      background-color: var(--input-bg);
+      color: var(--text-color);
+      font-family: 'JetBrains Mono', monospace;
+    }
+
+    .filter-input:focus {
+      border-color: var(--success-color);
+      box-shadow: var(--glow);
+      outline: none;
+    }
+
+    .checkbox-group {
+      display: flex;
+      gap: 15px;
+      flex-wrap: wrap;
+    }
+
+    .checkbox-item {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 14px;
+    }
+
+    .checkbox-item input[type="checkbox"] {
+      accent-color: var(--success-color);
+    }
+
+    .filter-controls {
+      display: flex;
+      gap: 10px;
+      justify-content: flex-end;
+      margin-top: 10px;
+    }
+
+    .filter-controls button {
+      width: auto;
+      padding: 8px 15px;
+    }
+
+    .filter-button.reset {
+      background-color: var(--error-color);
+      color: #ffffff;
+      border-color: var(--error-color);
+    }
+
+    .filter-button.reset:hover {
+      background-color: #cc0029;
+    }
+
+    .table-container {
+      overflow-x: auto;
+      max-width: 100%;
+      border: 1px solid var(--border-color);
+      border-radius: 8px;
+    }
+
+    .toggle-filters {
+      background-color: var(--button-secondary);
+      color: var(--text-color);
+      border: 1px solid var(--border-color);
+      padding: 10px;
+      border-radius: 4px;
+      cursor: pointer;
+      font-weight: 700;
+      display: inline-block;
+      width: auto;
+      margin-bottom: 15px;
+      font-family: 'JetBrains Mono', monospace;
+    }
+
+    .stats-container {
+      margin-top: 15px;
+      font-size: 14px;
+      color: var(--text-secondary);
+      padding: 10px;
+      background-color: var(--filter-bg);
+      border-radius: 4px;
+      border: 1px solid var(--border-color);
+      font-family: 'JetBrains Mono', monospace;
+    }
+
+    .tabs {
+      display: flex;
+      border-bottom: 1px solid var(--border-color);
+      margin-bottom: 20px;
+    }
+
+    .tab-button {
+      background-color: transparent;
+      color: var(--text-secondary);
+      border: none;
+      padding: 10px 20px;
+      font-size: 16px;
+      cursor: pointer;
+      font-weight: 700;
+      width: auto;
+      border-bottom: 3px solid transparent;
+      margin-right: 5px;
+      font-family: 'JetBrains Mono', monospace;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+    }
+
+    .tab-button.active {
+      color: var(--button-primary);
+      border-bottom: 3px solid var(--button-primary);
+      text-shadow: var(--glow);
+    }
+
+    .tab-content {
+      display: none;
+    }
+
+    .tab-content.active {
+      display: block;
+    }
+
+    .bulk-input {
+      width: 100%;
+      min-height: 200px;
+      padding: 10px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 14px;
+      border: 1px solid var(--border-color);
+      border-radius: 4px;
+      margin-bottom: 15px;
+      resize: vertical;
+      background-color: var(--input-bg);
+      color: var(--text-color);
+    }
+
+    .bulk-input:focus {
+      border-color: var(--success-color);
+      box-shadow: var(--glow);
+      outline: none;
+    }
+
+    .bulk-results {
+      margin-top: 20px;
+    }
+
+    .status-found {
+      color: var(--success-color);
+      font-weight: bold;
+      text-shadow: var(--glow);
+    }
+
+    .status-not-found {
+      color: var(--error-color);
+      font-weight: bold;
+      text-shadow: 0 0 5px rgba(255, 0, 51, 0.5);
+    }
+
+    .bulk-check-options {
+      margin-bottom: 15px;
+      display: flex;
+      gap: 15px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+
+    .tab-button:hover {
+      color: var(--success-color);
+      background-color: rgba(0, 255, 65, 0.1);
+    }
+
+    .settings-container {
+      margin-top: 15px;
+      padding: 15px;
+      border: 1px solid var(--border-color);
+      border-radius: 8px;
+      background-color: var(--filter-bg);
+      margin-bottom: 15px;
+    }
+
+    .settings-title {
+      font-weight: bold;
+      margin-bottom: 10px;
+      display: block;
+      color: var(--text-color);
+    }
+
+    .settings-title::before {
+      content: "⚙ ";
+      color: var(--success-color);
+    }
+
+    .highlight-new {
+      background-color: rgba(0, 255, 65, 0.05);
+      border-left: 3px solid var(--success-color);
+      padding-left: 10px;
+    }
+
+    .toggle-switch {
+      position: relative;
+      display: inline-block;
+      width: 48px;
+      height: 24px;
+    }
+
+    .toggle-switch input {
+      opacity: 0;
+      width: 0;
+      height: 0;
+    }
+
+    .toggle-slider {
+      position: absolute;
+      cursor: pointer;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background-color: var(--border-color);
+      transition: .4s;
+      border-radius: 24px;
+      border: 1px solid var(--success-color);
+    }
+
+    .toggle-slider:before {
+      position: absolute;
+      content: "";
+      height: 18px;
+      width: 18px;
+      left: 3px;
+      bottom: 2px;
+      background-color: var(--success-color);
+      transition: .4s;
+      border-radius: 50%;
+      box-shadow: var(--glow);
+    }
+
+    input:checked+.toggle-slider {
+      background-color: rgba(0, 255, 65, 0.2);
+    }
+
+    input:checked+.toggle-slider:before {
+      transform: translateX(24px);
+    }
+
+    .switch-label {
+      margin-left: 10px;
+      vertical-align: middle;
+      color: var(--text-color);
+    }
+
+    /* Column Mapping Styles */
+    .column-mapping-container {
+      margin-bottom: 20px;
+      padding: 20px;
+      border: 2px solid var(--button-primary);
+      border-radius: 8px;
+      background-color: var(--card-bg);
+      box-shadow: var(--glow);
+    }
+
+    .mapping-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 15px;
+    }
+
+    .mapping-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 15px;
+      margin-bottom: 15px;
+    }
+
+    .mapping-item {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .mapping-item label {
+      font-weight: bold;
+      color: var(--text-color);
+    }
+
+    .mapping-select {
+      padding: 8px;
+      border: 1px solid var(--border-color);
+      border-radius: 4px;
+      background-color: var(--input-bg);
+      color: var(--text-color);
+      font-family: 'JetBrains Mono', monospace;
+    }
+
+    .mapping-select:focus {
+      border-color: var(--success-color);
+      box-shadow: var(--glow);
+      outline: none;
+    }
+
+    .confidence-indicator {
+      font-size: 12px;
+      color: var(--text-secondary);
+    }
+
+    .confidence-high {
+      color: var(--success-color);
+      text-shadow: var(--glow);
+    }
+
+    .confidence-medium {
+      color: var(--warning-color);
+      text-shadow: 0 0 5px rgba(255, 255, 0, 0.5);
+    }
+
+    .confidence-low {
+      color: var(--error-color);
+      text-shadow: 0 0 5px rgba(255, 0, 51, 0.5);
+    }
+
+    /* Column Manager Styles */
+    .column-manager {
+      background-color: var(--filter-bg);
+      border: 1px solid var(--border-color);
+      border-radius: 8px;
+      padding: 15px;
+      margin-bottom: 15px;
+    }
+
+    .column-manager h3 {
+      margin-top: 0;
+      color: var(--text-color);
+    }
+
+    .column-list {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+      gap: 10px;
+      max-height: 200px;
+      overflow-y: auto;
+    }
+
+    .column-list::-webkit-scrollbar {
+      width: 8px;
+    }
+
+    .column-list::-webkit-scrollbar-track {
+      background: var(--input-bg);
+      border-radius: 4px;
+    }
+
+    .column-list::-webkit-scrollbar-thumb {
+      background: var(--success-color);
+      border-radius: 4px;
+    }
+
+    .column-list::-webkit-scrollbar-thumb:hover {
+      background: var(--button-primary-hover);
+    }
+
+    .column-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 5px;
+      border-radius: 4px;
+      background-color: var(--card-bg);
+      border: 1px solid var(--border-color);
+    }
+
+    .column-item:hover {
+      border-color: var(--success-color);
+      background-color: rgba(0, 255, 65, 0.05);
+    }
+
+    .column-item input[type="checkbox"] {
+      margin: 0;
+      accent-color: var(--success-color);
+    }
+
+    .column-info {
+      flex: 1;
+    }
+
+    .column-name {
+      font-weight: bold;
+      color: var(--text-color);
+    }
+
+    .column-sources {
+      font-size: 11px;
+      color: var(--text-secondary);
+    }
+
+    .column-manager-controls {
+      margin-top: 10px;
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .quick-preset {
+      padding: 5px 10px;
+      font-size: 12px;
+      background-color: var(--button-secondary);
+      color: var(--text-color);
+      border: 1px solid var(--border-color);
+      border-radius: 4px;
+      cursor: pointer;
+      font-family: 'JetBrains Mono', monospace;
+    }
+
+    .quick-preset:hover {
+      background-color: var(--button-secondary-hover);
+      border-color: var(--success-color);
+    }
+
+    /* Terminal-style scrollbars */
+    ::-webkit-scrollbar {
+      width: 12px;
+    }
+
+    ::-webkit-scrollbar-track {
+      background: var(--input-bg);
+      border-radius: 6px;
+    }
+
+    ::-webkit-scrollbar-thumb {
+      background: var(--success-color);
+      border-radius: 6px;
+      box-shadow: var(--glow);
+    }
+
+    ::-webkit-scrollbar-thumb:hover {
+      background: var(--button-primary-hover);
+    }
+
+    /* Loading animation */
+    @keyframes pulse {
+      0% {
+        opacity: 1;
+      }
+
+      50% {
+        opacity: 0.5;
+      }
+
+      100% {
+        opacity: 1;
+      }
+    }
+
+    .loading {
+      animation: pulse 1.5s ease-in-out infinite;
+    }
+
+    /* Terminal cursor effect */
+    .terminal-cursor::after {
+      content: "_";
+      animation: blink 1s infinite;
+      color: var(--success-color);
+    }
+
+    @keyframes blink {
+
+      0%,
+      50% {
+        opacity: 1;
+      }
+
+      51%,
+      100% {
+        opacity: 0;
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <div class="container">
+    <div class="header">
+      <h1>BROKER ACCOUNT TERMINAL</h1>
+      <div class="theme-toggle">
+        <span>🌙</span>
+        <label class="theme-switch">
+          <input type="checkbox" id="themeToggle">
+          <span class="theme-slider"></span>
+        </label>
+        <span>☀️</span>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Data Upload Interface</h2>
+
+      <div class="file-upload-grid">
+        <div class="file-upload-box">
+          <h3>Vantage CSV/Excel</h3>
+          <input type="file" id="vantageFile" accept=".csv,.xlsx,.xls">
+          <div id="vantageStatus" class="success-message"></div>
+        </div>
+
+        <div class="file-upload-box">
+          <h3>PuPrime CSV/Excel</h3>
+          <input type="file" id="puprimeFile" accept=".csv,.xlsx,.xls">
+          <div id="puprimeStatus" class="success-message"></div>
+        </div>
+
+        <div class="file-upload-box">
+          <h3>StarTrader CSV/Excel</h3>
+          <input type="file" id="starTraderFile" accept=".csv,.xlsx,.xls">
+          <div id="starTraderStatus" class="success-message"></div>
+        </div>
+      </div>
+
+      <!-- Column Mapping Section -->
+      <div id="columnMappingContainer" class="column-mapping-container" style="display: none;">
+        <div class="mapping-header">
+          <h3>Column Mapping</h3>
+          <div>
+            <button id="autoMapButton" class="filter-button">Auto-Map Columns</button>
+            <button id="skipMappingButton" class="filter-button">Skip Mapping</button>
+          </div>
+        </div>
+        <div id="columnMappingGrid" class="mapping-grid"></div>
+        <div class="filter-controls">
+          <button id="applyMappingButton" class="filter-button active">Apply Mapping & Continue</button>
+        </div>
+      </div>
+
+      <div class="settings-container highlight-new">
+        <span class="settings-title">Data Processing Options</span>
+        <div class="checkbox-item">
+          <label class="toggle-switch">
+            <input type="checkbox" id="removeDuplicatesToggle" checked>
+            <span class="toggle-slider"></span>
+          </label>
+          <span class="switch-label">Remove duplicate IDs/Emails (keeps highest equity value)</span>
+        </div>
+      </div>
+
+      <button id="processButton">Initialize Data Processing</button>
+
+      <div id="statusMessage" class="status" style="display: none;"></div>
+    </div>
+
+    <div id="resultsTabsContainer" class="card" style="display: none;">
+      <div class="tabs">
+        <button id="summaryTabButton" class="tab-button active">Account Summary</button>
+        <button id="bulkCheckTabButton" class="tab-button">Bulk Check</button>
+        <button id="columnManagerTabButton" class="tab-button">Column Manager</button>
+      </div>
+
+      <div id="summaryTabContent" class="tab-content active">
+        <div class="search-container">
+          <input type="text" id="searchInput" class="search-input" placeholder="Search by ID, email, account number, or broker...">
+        </div>
+
+        <button id="toggleFilters" class="toggle-filters">Show Advanced Filters</button>
+
+        <div id="filterSection" class="filter-section" style="display: none;">
+          <div class="filter-group">
+            <h3>Date Range</h3>
+            <label for="startDate">From:</label>
+            <input type="date" id="startDate" class="filter-input">
+            <label for="endDate">To:</label>
+            <input type="date" id="endDate" class="filter-input">
+          </div>
+
+          <div class="filter-group">
+            <h3>Equity Range</h3>
+            <label for="minEquity">Min Equity:</label>
+            <input type="number" id="minEquity" class="filter-input" placeholder="0">
+            <label for="maxEquity">Max Equity:</label>
+            <input type="number" id="maxEquity" class="filter-input" placeholder="999999">
+          </div>
+
+          <div class="filter-group">
+            <h3>Balance Range</h3>
+            <label for="minBalance">Min Balance:</label>
+            <input type="number" id="minBalance" class="filter-input" placeholder="0">
+            <label for="maxBalance">Max Balance:</label>
+            <input type="number" id="maxBalance" class="filter-input" placeholder="999999">
+          </div>
+
+          <div class="filter-group">
+            <h3>Account Journey</h3>
+            <div class="checkbox-group">
+              <div class="checkbox-item">
+                <input type="checkbox" id="journeyFunded">
+                <label for="journeyFunded">Funded</label>
+              </div>
+              <div class="checkbox-item">
+                <input type="checkbox" id="journeyTraded">
+                <label for="journeyTraded">Traded 30 days ago</label>
+              </div>
+              <div class="checkbox-item">
+                <input type="checkbox" id="journeyTrading">
+                <label for="journeyTrading">Trading in 30 days</label>
+              </div>
+            </div>
+          </div>
+
+          <div class="filter-group">
+            <h3>Broker</h3>
+            <div class="checkbox-group">
+              <div class="checkbox-item">
+                <input type="checkbox" id="brokerVantage" checked>
+                <label for="brokerVantage">Vantage</label>
+              </div>
+              <div class="checkbox-item">
+                <input type="checkbox" id="brokerPuprime" checked>
+                <label for="brokerPuprime">PuPrime</label>
+              </div>
+              <div class="checkbox-item">
+                <input type="checkbox" id="brokerStarTrader" checked>
+                <label for="brokerStarTrader">StarTrader</label>
+              </div>
+            </div>
+          </div>
+
+          <div class="filter-controls">
+            <button id="applyFilters" class="filter-button">Apply Filters</button>
+            <button id="resetFilters" class="filter-button reset">Reset Filters</button>
+          </div>
+        </div>
+
+        <div class="table-container">
+          <div id="resultsTable"></div>
+        </div>
+
+        <div id="statsContainer" class="stats-container"></div>
+
+        <button id="downloadButton" class="download-button">Download as CSV</button>
+      </div>
+
+      <div id="bulkCheckTabContent" class="tab-content">
+        <h3>Bulk Check IDs/Emails</h3>
+
+        <div class="bulk-check-options">
+          <div class="checkbox-item">
+            <input type="checkbox" id="showOnlyMatches" checked>
+            <label for="showOnlyMatches">Show only matches</label>
+          </div>
+          <div class="checkbox-item">
+            <input type="checkbox" id="caseSensitive">
+            <label for="caseSensitive">Case sensitive search</label>
+          </div>
+          <div class="checkbox-item highlight-new">
+            <label for="bulkMinEquity">Min Equity:</label>
+            <input type="number" id="bulkMinEquity" class="filter-input" placeholder="0" style="width: 100px">
+          </div>
+          <div class="checkbox-item highlight-new">
+            <label for="bulkMaxEquity">Max Equity:</label>
+            <input type="number" id="bulkMaxEquity" class="filter-input" placeholder="999999" style="width: 100px">
+          </div>
+          <div class="checkbox-item highlight-new">
+            <label for="bulkMinBalance">Min Balance:</label>
+            <input type="number" id="bulkMinBalance" class="filter-input" placeholder="0" style="width: 100px">
+          </div>
+          <div class="checkbox-item highlight-new">
+            <label for="bulkMaxBalance">Max Balance:</label>
+            <input type="number" id="bulkMaxBalance" class="filter-input" placeholder="999999" style="width: 100px">
+          </div>
+        </div>
+
+        <textarea id="bulkCheckInput" class="bulk-input" placeholder="Enter text containing emails or 6-8 digit numbers (IDs, account numbers). Each line will be scanned."></textarea>
+        <button id="bulkCheckButton" class="filter-button">Execute Bulk Check</button>
+
+        <div id="bulkResults" class="bulk-results"></div>
+        <button id="bulkDownloadButton" class="download-button" style="display: none;">Download Results</button>
+      </div>
+
+      <div id="columnManagerTabContent" class="tab-content">
+        <div class="column-manager">
+          <h3>Available Columns</h3>
+          <div class="column-manager-controls">
+            <button class="quick-preset" id="selectEssential">Essential Columns</button>
+            <button class="quick-preset" id="selectFinancial">All Financial</button>
+            <button class="quick-preset" id="selectAll">Select All</button>
+            <button class="quick-preset" id="selectNone">Select None</button>
+          </div>
+          <div id="columnList" class="column-list"></div>
+          <div class="filter-controls">
+            <button id="applyColumnSelection" class="filter-button active">Apply Column Selection</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Load required libraries -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+
+  <script>
+    // Variables to store data
+let vantageData = [];
+let puprimeData = [];
+let starTraderData = [];
+let summaryData = [];
+let filteredData = [];
+let bulkCheckResults = [];
+let isLoading = false;
+
+// Column mapping and management
+let allAvailableColumns = new Map(); // Map of standard column name -> { sources: [], originalNames: {} }
+let columnMappings = new Map(); // Map of broker -> { originalColumn -> standardColumn }
+let visibleColumns = new Set(); // Set of currently visible standard column names
+
+// Broker name mapping for display
+const BROKER_DISPLAY_NAMES = {
+  'vantage': 'Vantage',
+  'puprime': 'PuPrime',
+  'starTrader': 'StarTrader'
+};
+
+// Column vocabulary for auto-mapping
+const COLUMN_VOCABULARY = {
+  'identifier': ['User ID', 'UserID', 'User_ID', 'user_id', 'Email', 'email', 'ID', 'id'],
+  'broker': ['Broker', 'broker', 'Platform_Name', 'platform_name'],
+  'account': ['Account', 'account', 'Account Number', 'AccountNumber', 'account_number'],
+  'accountType': ['Account Type', 'AccountType', 'account_type', 'Type', 'type'],
+  'platform': ['Platform', 'platform', 'Trading Platform', 'TradingPlatform'],
+  'currency': ['Currency', 'currency', 'Base Currency', 'BaseCurrency', 'base_currency'],
+  'date': ['Date', 'date', 'Created Date', 'CreatedDate', 'created_date', 'Last Update', 'LastUpdate'],
+  'equity': ['Account Equity', 'AccountEquity', 'account_equity', 'Equity', 'equity'],
+  'balance': ['Balance', 'balance', 'Account Balance', 'AccountBalance', 'account_balance'],
+  'accountJourney': ['Account Journey', 'AccountJourney', 'account_journey', 'Journey', 'journey', 'Status', 'status']
+};
+
+// Default visible columns
+const DEFAULT_VISIBLE_COLUMNS = ['identifier', 'broker', 'account', 'accountType', 'platform', 'currency', 'date', 'equity', 'balance', 'accountJourney'];
+
+// Filter settings
+let filterSettings = {
+  startDate: null,
+  endDate: null,
+  minEquity: null,
+  maxEquity: null,
+  minBalance: null,
+  maxBalance: null,
+  journeyTypes: [],
+  brokers: ['Vantage', 'PuPrime', 'StarTrader'],
+  searchTerm: ''
+};
+
+// DOM Elements
+const vantageFileInput = document.getElementById('vantageFile');
+const puprimeFileInput = document.getElementById('puprimeFile');
+const starTraderFileInput = document.getElementById('starTraderFile');
+const vantageStatus = document.getElementById('vantageStatus');
+const puprimeStatus = document.getElementById('puprimeStatus');
+const starTraderStatus = document.getElementById('starTraderStatus');
+const processButton = document.getElementById('processButton');
+const statusMessage = document.getElementById('statusMessage');
+const resultsTabsContainer = document.getElementById('resultsTabsContainer');
+const resultsTable = document.getElementById('resultsTable');
+const searchInput = document.getElementById('searchInput');
+const downloadButton = document.getElementById('downloadButton');
+const toggleFiltersButton = document.getElementById('toggleFilters');
+const filterSection = document.getElementById('filterSection');
+const startDateInput = document.getElementById('startDate');
+const endDateInput = document.getElementById('endDate');
+const minEquityInput = document.getElementById('minEquity');
+const maxEquityInput = document.getElementById('maxEquity');
+const minBalanceInput = document.getElementById('minBalance');
+const maxBalanceInput = document.getElementById('maxBalance');
+const journeyFundedCheckbox = document.getElementById('journeyFunded');
+const journeyTradedCheckbox = document.getElementById('journeyTraded');
+const journeyTradingCheckbox = document.getElementById('journeyTrading');
+const brokerVantageCheckbox = document.getElementById('brokerVantage');
+const brokerPuprimeCheckbox = document.getElementById('brokerPuprime');
+const brokerStarTraderCheckbox = document.getElementById('brokerStarTrader');
+const applyFiltersButton = document.getElementById('applyFilters');
+const resetFiltersButton = document.getElementById('resetFilters');
+const statsContainer = document.getElementById('statsContainer');
+const removeDuplicatesToggle = document.getElementById('removeDuplicatesToggle');
+
+// Theme toggle
+const themeToggle = document.getElementById('themeToggle');
+
+// Column mapping elements
+const columnMappingContainer = document.getElementById('columnMappingContainer');
+const columnMappingGrid = document.getElementById('columnMappingGrid');
+const autoMapButton = document.getElementById('autoMapButton');
+const skipMappingButton = document.getElementById('skipMappingButton');
+const applyMappingButton = document.getElementById('applyMappingButton');
+
+// Column manager elements
+const columnManagerTabButton = document.getElementById('columnManagerTabButton');
+const columnManagerTabContent = document.getElementById('columnManagerTabContent');
+const columnList = document.getElementById('columnList');
+const selectEssential = document.getElementById('selectEssential');
+const selectFinancial = document.getElementById('selectFinancial');
+const selectAll = document.getElementById('selectAll');
+const selectNone = document.getElementById('selectNone');
+const applyColumnSelection = document.getElementById('applyColumnSelection');
+
+// Bulk Check Elements
+const summaryTabButton = document.getElementById('summaryTabButton');
+const bulkCheckTabButton = document.getElementById('bulkCheckTabButton');
+const summaryTabContent = document.getElementById('summaryTabContent');
+const bulkCheckTabContent = document.getElementById('bulkCheckTabContent');
+const bulkCheckInput = document.getElementById('bulkCheckInput');
+const bulkCheckButton = document.getElementById('bulkCheckButton');
+const bulkResults = document.getElementById('bulkResults');
+const bulkDownloadButton = document.getElementById('bulkDownloadButton');
+const showOnlyMatches = document.getElementById('showOnlyMatches');
+const caseSensitive = document.getElementById('caseSensitive');
+const bulkMinEquity = document.getElementById('bulkMinEquity');
+const bulkMaxEquity = document.getElementById('bulkMaxEquity');
+const bulkMinBalance = document.getElementById('bulkMinBalance');
+const bulkMaxBalance = document.getElementById('bulkMaxBalance');
+
+// Theme management (simplified for hacker theme)
+function initTheme() {
+  // Always dark theme for hacker aesthetic
+  themeToggle.checked = true;
+}
+
+themeToggle.addEventListener('change', function() {
+  // Keep it dark always for hacker theme
+  this.checked = true;
+});
+
+// String similarity function for fuzzy matching
+function similarity(s1, s2) {
+  const longer = s1.length > s2.length ? s1 : s2;
+  const shorter = s1.length > s2.length ? s2 : s1;
+  const editDistance = levenshteinDistance(longer, shorter);
+  return (longer.length - editDistance) / longer.length;
+}
+
+function levenshteinDistance(str1, str2) {
+  const matrix = [];
+  for (let i = 0; i <= str2.length; i++) {
+    matrix[i] = [i];
+  }
+  for (let j = 0; j <= str1.length; j++) {
+    matrix[0][j] = j;
+  }
+  for (let i = 1; i <= str2.length; i++) {
+    for (let j = 1; j <= str1.length; j++) {
+      if (str2.charAt(i - 1) === str1.charAt(j - 1)) {
+        matrix[i][j] = matrix[i - 1][j - 1];
+      } else {
+        matrix[i][j] = Math.min(
+          matrix[i - 1][j - 1] + 1,
+          matrix[i][j - 1] + 1,
+          matrix[i - 1][j] + 1
+        );
+      }
+    }
+  }
+  return matrix[str2.length][str1.length];
+}
+
+// Auto-map columns using vocabulary and fuzzy matching (MODIFIED FOR PUPRIME USER ID SKIP)
+function autoMapColumns(detectedColumns, broker) {
+  const mappings = new Map();
+  const confidences = new Map();
+  
+  for (const originalColumn of detectedColumns) {
+    // SPECIAL CASE: For PuPrime broker, skip "User ID" column by default
+    if (broker === 'puprime' && originalColumn.toLowerCase() === 'user id') {
+      continue; // Skip this column, don't add any mapping
+    }
+    
+    let bestMatch = null;
+    let bestScore = 0;
+    let confidence = 'low';
+    
+    // Try exact matches first
+    for (const [standardName, variations] of Object.entries(COLUMN_VOCABULARY)) {
+      for (const variation of variations) {
+        if (originalColumn.toLowerCase() === variation.toLowerCase()) {
+          bestMatch = standardName;
+          bestScore = 1.0;
+          confidence = 'high';
+          break;
+        }
+      }
+      if (confidence === 'high') break;
+    }
+    
+    // If no exact match, try fuzzy matching
+    if (!bestMatch) {
+      for (const [standardName, variations] of Object.entries(COLUMN_VOCABULARY)) {
+        for (const variation of variations) {
+          const score = similarity(originalColumn.toLowerCase(), variation.toLowerCase());
+          if (score > bestScore && score > 0.6) {
+            bestMatch = standardName;
+            bestScore = score;
+            confidence = score > 0.8 ? 'medium' : 'low';
+          }
+        }
+      }
+    }
+    
+    if (bestMatch) {
+      mappings.set(originalColumn, bestMatch);
+      confidences.set(originalColumn, { confidence, score: bestScore });
+    }
+  }
+  
+  return { mappings, confidences };
+}
+
+// Show column mapping interface
+function showColumnMapping(detectedColumns, broker) {
+  const { mappings, confidences } = autoMapColumns(detectedColumns, broker);
+  
+  columnMappingGrid.innerHTML = '';
+  
+  detectedColumns.forEach(originalColumn => {
+    const mappingItem = document.createElement('div');
+    mappingItem.className = 'mapping-item';
+    
+    const suggested = mappings.get(originalColumn);
+    const confidence = confidences.get(originalColumn);
+    
+    const options = ['(Skip this column)', ...Object.keys(COLUMN_VOCABULARY)];
+    const optionsHtml = options.map(option => {
+      const selected = option === suggested ? 'selected' : '';
+      const displayName = option === '(Skip this column)' ? option : option.charAt(0).toUpperCase() + option.slice(1);
+      return `<option value="${option}" ${selected}>${displayName}</option>`;
+    }).join('');
+    
+    const confidenceClass = confidence ? `confidence-${confidence.confidence}` : '';
+    const confidenceText = confidence ? `${confidence.confidence} confidence (${Math.round(confidence.score * 100)}%)` : '';
+    
+    mappingItem.innerHTML = `
+      <label>Found Column: "${originalColumn}"</label>
+      <select class="mapping-select" data-original="${originalColumn}" data-broker="${broker}">
+        ${optionsHtml}
+      </select>
+      <div class="confidence-indicator ${confidenceClass}">${confidenceText}</div>
+    `;
+    
+    columnMappingGrid.appendChild(mappingItem);
+  });
+  
+  columnMappingContainer.style.display = 'block';
+}
+
+// Apply column mappings
+function applyColumnMappings() {
+  const selects = columnMappingGrid.querySelectorAll('.mapping-select');
+  
+  selects.forEach(select => {
+    const originalColumn = select.dataset.original;
+    const broker = select.dataset.broker;
+    const standardColumn = select.value;
+    
+    if (standardColumn !== '(Skip this column)') {
+      if (!columnMappings.has(broker)) {
+        columnMappings.set(broker, new Map());
+      }
+      columnMappings.get(broker).set(originalColumn, standardColumn);
+      
+      // Update available columns registry
+      if (!allAvailableColumns.has(standardColumn)) {
+        allAvailableColumns.set(standardColumn, { sources: [], originalNames: {} });
+      }
+      const columnInfo = allAvailableColumns.get(standardColumn);
+      if (!columnInfo.sources.includes(broker)) {
+        columnInfo.sources.push(broker);
+      }
+      columnInfo.originalNames[broker] = originalColumn;
+    }
+  });
+  
+  columnMappingContainer.style.display = 'none';
+}
+
+// Extract value using column mapping
+function extractMappedValue(record, broker, standardColumn) {
+  const brokerMappings = columnMappings.get(broker);
+  if (!brokerMappings) return null;
+  
+  for (const [originalColumn, mappedColumn] of brokerMappings.entries()) {
+    if (mappedColumn === standardColumn && record[originalColumn] !== undefined) {
+      return record[originalColumn];
+    }
+  }
+  return null;
+}
+
+// Discover columns from uploaded data
+function discoverColumns(data, broker) {
+  if (!data || data.length === 0) return [];
+  
+  // Get all unique column names from the data
+  const columnSet = new Set();
+  data.forEach(record => {
+    Object.keys(record || {}).forEach(key => {
+      if (key && key.trim()) {
+        columnSet.add(key.trim());
+      }
+    });
+  });
+  
+  return Array.from(columnSet);
+}
+
+// Update column manager display
+function updateColumnManager() {
+  columnList.innerHTML = '';
+  
+  if (allAvailableColumns.size === 0) {
+    columnList.innerHTML = '<p>No data uploaded yet. Upload some files to see available columns.</p>';
+    return;
+  }
+  
+  // Sort columns by importance (predefined order)
+  const sortedColumns = Array.from(allAvailableColumns.keys()).sort((a, b) => {
+    const aIndex = DEFAULT_VISIBLE_COLUMNS.indexOf(a);
+    const bIndex = DEFAULT_VISIBLE_COLUMNS.indexOf(b);
+    if (aIndex === -1 && bIndex === -1) return a.localeCompare(b);
+    if (aIndex === -1) return 1;
+    if (bIndex === -1) return -1;
+    return aIndex - bIndex;
+  });
+  
+  sortedColumns.forEach(columnName => {
+    const columnInfo = allAvailableColumns.get(columnName);
+    const isVisible = visibleColumns.has(columnName);
+    
+    const columnItem = document.createElement('div');
+    columnItem.className = 'column-item';
+    
+    const displayName = columnName.charAt(0).toUpperCase() + columnName.slice(1);
+    // Convert internal broker names to display names
+    const sourcesText = columnInfo.sources.map(broker => BROKER_DISPLAY_NAMES[broker] || broker).join(', ');
+    
+    columnItem.innerHTML = `
+      <input type="checkbox" id="col_${columnName}" ${isVisible ? 'checked' : ''}>
+      <div class="column-info">
+        <div class="column-name">${displayName}</div>
+        <div class="column-sources">Available in: ${sourcesText}</div>
+      </div>
+    `;
+    
+    columnList.appendChild(columnItem);
+    
+    // Add event listener
+    const checkbox = columnItem.querySelector('input[type="checkbox"]');
+    checkbox.addEventListener('change', function() {
+      if (this.checked) {
+        visibleColumns.add(columnName);
+      } else {
+        visibleColumns.delete(columnName);
+      }
+    });
+  });
+}
+
+// Column manager preset functions
+function setColumnPreset(preset) {
+  const essential = ['identifier', 'broker', 'account', 'equity', 'balance'];
+  const financial = ['identifier', 'broker', 'account', 'equity', 'balance', 'currency', 'accountJourney'];
+  
+  visibleColumns.clear();
+  
+  switch (preset) {
+    case 'essential':
+      essential.forEach(col => {
+        if (allAvailableColumns.has(col)) visibleColumns.add(col);
+      });
+      break;
+    case 'financial':
+      financial.forEach(col => {
+        if (allAvailableColumns.has(col)) visibleColumns.add(col);
+      });
+      break;
+    case 'all':
+      allAvailableColumns.forEach((_, col) => visibleColumns.add(col));
+      break;
+    case 'none':
+      // visibleColumns already cleared
+      break;
+  }
+  
+  updateColumnManager();
+}
+
+// Render results table with dynamic columns
+function renderResults() {
+  if (filteredData.length === 0) {
+    resultsTable.innerHTML = '<p>No matching records found.</p>';
+    return;
+  }
+  
+  // Get visible columns in order
+  const orderedColumns = DEFAULT_VISIBLE_COLUMNS.filter(col => visibleColumns.has(col));
+  // Add any additional visible columns not in default order
+  visibleColumns.forEach(col => {
+    if (!orderedColumns.includes(col)) {
+      orderedColumns.push(col);
+    }
+  });
+  
+  if (orderedColumns.length === 0) {
+    resultsTable.innerHTML = '<p>No columns selected. Please select columns to display in the Column Manager tab.</p>';
+    return;
+  }
+  
+  // Build table header
+  let tableHtml = '<table><thead><tr>';
+  orderedColumns.forEach(colName => {
+    const displayName = colName.charAt(0).toUpperCase() + colName.slice(1).replace(/([A-Z])/g, ' $1');
+    tableHtml += `<th>${displayName}</th>`;
+  });
+  tableHtml += '</tr></thead><tbody>';
+  
+  // Build table rows
+  filteredData.forEach((item, index) => {
+    const rowClass = index % 2 === 0 ? '' : 'style="background-color: var(--table-stripe);"';
+    tableHtml += `<tr ${rowClass}>`;
+    
+    orderedColumns.forEach(colName => {
+      const value = item[colName];
+      const displayValue = (value !== null && value !== undefined) ? value : '-';
+      tableHtml += `<td>${displayValue}</td>`;
+    });
+    
+    tableHtml += '</tr>';
+  });
+  
+  tableHtml += '</tbody></table>';
+  resultsTable.innerHTML = tableHtml;
+}
+
+// Update statistics
+function updateStats() {
+  if (!filteredData.length) {
+    statsContainer.textContent = 'No matching records found.';
+    return;
+  }
+  
+  // Count by broker
+  const vantageCount = filteredData.filter(item => item.broker === 'Vantage').length;
+  const puprimeCount = filteredData.filter(item => item.broker === 'PuPrime').length;
+  const starTraderCount = filteredData.filter(item => item.broker === 'StarTrader').length;
+  
+  // Count by account journey
+  const fundedCount = filteredData.filter(item => item.accountJourney && item.accountJourney.includes('Funded')).length;
+  const tradedCount = filteredData.filter(item => item.accountJourney && item.accountJourney.includes('Traded 30 days ago')).length;
+  const tradingCount = filteredData.filter(item => item.accountJourney && item.accountJourney.includes('Trading in 30 days')).length;
+  
+  // Calculate total equity and balance
+  let totalEquity = 0;
+  let totalBalance = 0;
+  filteredData.forEach(item => {
+    if (item.equity !== null && item.equity !== undefined) {
+      totalEquity += parseFloat(item.equity) || 0;
+    }
+    if (item.balance !== null && item.balance !== undefined) {
+      totalBalance += parseFloat(item.balance) || 0;
+    }
+  });
+  
+  // Format the statistics
+  statsContainer.innerHTML = `
+    <strong>SHOWING ${filteredData.length} ACCOUNTS</strong> | 
+    VANTAGE: ${vantageCount} | 
+    PUPRIME: ${puprimeCount} | 
+    STARTRADER: ${starTraderCount} | 
+    FUNDED: ${fundedCount} | 
+    TRADED: ${tradedCount} | 
+    TRADING: ${tradingCount} | 
+    TOTAL EQUITY: ${totalEquity.toFixed(2)} | 
+    TOTAL BALANCE: ${totalBalance.toFixed(2)}
+  `;
+}
+
+// Apply filters to data
+function applyFilters() {
+  // Start with all data
+  filteredData = [...summaryData];
+  
+  // Apply search filter
+  if (filterSettings.searchTerm) {
+    filteredData = filteredData.filter(item => {
+      return (item.identifier && item.identifier.toLowerCase().includes(filterSettings.searchTerm)) ||
+             (item.broker && item.broker.toLowerCase().includes(filterSettings.searchTerm)) ||
+             (item.account && String(item.account).toLowerCase().includes(filterSettings.searchTerm)) ||
+             (item.accountJourney && item.accountJourney.toLowerCase().includes(filterSettings.searchTerm)) ||
+             (item.accountType && item.accountType.toLowerCase().includes(filterSettings.searchTerm)) ||
+             (item.platform && item.platform.toLowerCase().includes(filterSettings.searchTerm)) ||
+             (item.currency && item.currency.toLowerCase().includes(filterSettings.searchTerm));
+    });
+  }
+  
+  // Apply date range filter
+  if (filterSettings.startDate) {
+    filteredData = filteredData.filter(item => {
+      if (!item.date) return false;
+      const itemDate = new Date(item.date);
+      return itemDate >= filterSettings.startDate;
+    });
+  }
+  
+  if (filterSettings.endDate) {
+    filteredData = filteredData.filter(item => {
+      if (!item.date) return false;
+      const itemDate = new Date(item.date);
+      return itemDate <= filterSettings.endDate;
+    });
+  }
+  
+  // Apply equity range filter
+  if (filterSettings.minEquity !== null) {
+    filteredData = filteredData.filter(item => {
+      if (item.equity === null || item.equity === undefined) return false;
+      return parseFloat(item.equity) >= filterSettings.minEquity;
+    });
+  }
+  
+  if (filterSettings.maxEquity !== null) {
+    filteredData = filteredData.filter(item => {
+      if (item.equity === null || item.equity === undefined) return false;
+      return parseFloat(item.equity) <= filterSettings.maxEquity;
+    });
+  }
+  
+  // Apply balance range filter
+  if (filterSettings.minBalance !== null) {
+    filteredData = filteredData.filter(item => {
+      if (item.balance === null || item.balance === undefined) return false;
+      return parseFloat(item.balance) >= filterSettings.minBalance;
+    });
+  }
+  
+  if (filterSettings.maxBalance !== null) {
+    filteredData = filteredData.filter(item => {
+      if (item.balance === null || item.balance === undefined) return false;
+      return parseFloat(item.balance) <= filterSettings.maxBalance;
+    });
+  }
+  
+  // Apply journey type filter
+  if (filterSettings.journeyTypes.length > 0) {
+    filteredData = filteredData.filter(item => {
+      if (!item.accountJourney) return false;
+      
+      // Check if account journey contains any of the selected journey types
+      return filterSettings.journeyTypes.some(journeyType => {
+        return item.accountJourney.includes(journeyType);
+      });
+    });
+  }
+  
+  // Apply broker filter
+  if (filterSettings.brokers.length > 0) {
+    filteredData = filteredData.filter(item => {
+      return filterSettings.brokers.includes(item.broker);
+    });
+  }
+  
+  renderResults();
+  updateStats();
+}
+
+// Set up filter event listeners
+function setupFilters() {
+  // Search input
+  searchInput.addEventListener('input', function() {
+    filterSettings.searchTerm = this.value.toLowerCase();
+    applyFilters();
+  });
+  
+  // Apply filters button
+  applyFiltersButton.addEventListener('click', function() {
+    // Get date values
+    filterSettings.startDate = startDateInput.value ? new Date(startDateInput.value) : null;
+    filterSettings.endDate = endDateInput.value ? new Date(endDateInput.value) : null;
+    
+    // Get equity values
+    filterSettings.minEquity = minEquityInput.value ? parseFloat(minEquityInput.value) : null;
+    filterSettings.maxEquity = maxEquityInput.value ? parseFloat(maxEquityInput.value) : null;
+    
+    // Get balance values
+    filterSettings.minBalance = minBalanceInput.value ? parseFloat(minBalanceInput.value) : null;
+    filterSettings.maxBalance = maxBalanceInput.value ? parseFloat(maxBalanceInput.value) : null;
+    
+    // Get journey types
+    filterSettings.journeyTypes = [];
+    if (journeyFundedCheckbox.checked) filterSettings.journeyTypes.push('Funded');
+    if (journeyTradedCheckbox.checked) filterSettings.journeyTypes.push('Traded 30 days ago');
+    if (journeyTradingCheckbox.checked) filterSettings.journeyTypes.push('Trading in 30 days');
+    
+    // Get broker types
+    filterSettings.brokers = [];
+    if (brokerVantageCheckbox.checked) filterSettings.brokers.push('Vantage');
+    if (brokerPuprimeCheckbox.checked) filterSettings.brokers.push('PuPrime');
+    if (brokerStarTraderCheckbox.checked) filterSettings.brokers.push('StarTrader');
+    
+    applyFilters();
+  });
+  
+  // Reset filters button
+  resetFiltersButton.addEventListener('click', function() {
+    // Reset date inputs
+    startDateInput.value = '';
+    endDateInput.value = '';
+    
+    // Reset equity inputs
+    minEquityInput.value = '';
+    maxEquityInput.value = '';
+    
+    // Reset balance inputs
+    minBalanceInput.value = '';
+    maxBalanceInput.value = '';
+    
+    // Reset journey checkboxes - all unchecked by default
+    journeyFundedCheckbox.checked = false;
+    journeyTradedCheckbox.checked = false;
+    journeyTradingCheckbox.checked = false;
+    
+    // Reset broker checkboxes
+    brokerVantageCheckbox.checked = true;
+    brokerPuprimeCheckbox.checked = true;
+    brokerStarTraderCheckbox.checked = true;
+    
+    // Reset search
+    searchInput.value = '';
+    
+    // Reset filter settings
+    filterSettings = {
+      startDate: null,
+      endDate: null,
+      minEquity: null,
+      maxEquity: null,
+      minBalance: null,
+    maxBalance: null,
+      journeyTypes: [],
+      brokers: ['Vantage', 'PuPrime', 'StarTrader'],
+      searchTerm: ''
+    };
+    
+    applyFilters();
+  });
+}
+
+// Function to handle file uploads
+function handleFileUpload(fileInput, statusElement, dataType) {
+  fileInput.addEventListener('change', function(event) {
+    const file = event.target.files[0];
+    if (!file) return;
+    statusElement.textContent = "Processing file...";
+    statusElement.className = 'success-message loading';
+    isLoading = true;
+    updateProcessButton();
+    
+    // Function to process the data once it's loaded
+    const processLoadedData = (data) => {
+      // Clean up data - trim whitespace from headers
+      const cleanData = data.map(row => {
+        const cleanRow = {};
+        Object.keys(row || {}).forEach(key => {
+          if (key) { // Check if key exists and is not null/undefined
+            const cleanKey = key.trim();
+            cleanRow[cleanKey] = row[key];
+          }
+        });
+        return cleanRow;
+      });
+      
+      // Store data in the correct array based on dataType
+      if (dataType === 'vantage') {
+        vantageData = cleanData;
+      } else if (dataType === 'puprime') {
+        puprimeData = cleanData;
+      } else if (dataType === 'starTrader') {
+        starTraderData = cleanData;
+      }
+      
+      // Discover columns and show mapping interface
+      const detectedColumns = discoverColumns(cleanData, dataType);
+      if (detectedColumns.length > 0) {
+        showColumnMapping(detectedColumns, dataType);
+      }
+      
+      statusElement.textContent = `${cleanData.length} records loaded, ${detectedColumns.length} columns detected`;
+      statusElement.className = 'success-message';
+      isLoading = false;
+      updateProcessButton();
+    };
+    
+    // Check if file is Excel (xlsx, xls) or CSV
+    if (file.name.endsWith('.xlsx') || file.name.endsWith('.xls')) {
+      // Handle Excel files with SheetJS
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          const data = e.target.result;
+          const workbook = XLSX.read(data, {
+            type: 'array',
+            cellDates: true,
+            cellStyles: true
+          });
+          
+          // Get first sheet
+          const firstSheetName = workbook.SheetNames[0];
+          const worksheet = workbook.Sheets[firstSheetName];
+          
+          // Convert sheet to JSON
+          const jsonData = XLSX.utils.sheet_to_json(worksheet, { header: 1 });
+          
+          // Extract headers from first row
+          const headers = jsonData[0] || [];
+          
+          // Convert data to objects with headers as keys
+          const formattedData = jsonData.slice(1).map(row => {
+            if (!row) return {}; // Handle null/undefined rows
+            
+            const obj = {};
+            headers.forEach((header, index) => {
+              if (header) { // Only process if header exists
+                obj[header] = (index < row.length) ? row[index] : null;
+              }
+            });
+            return obj;
+          });
+          
+          processLoadedData(formattedData);
+        } catch (error) {
+          console.error('Error parsing Excel file:', error);
+          statusElement.textContent = `Error: ${error.message}`;
+          statusElement.className = 'error-message';
+          isLoading = false;
+          updateProcessButton();
+        }
+      };
+      reader.readAsArrayBuffer(file);
+    } else {
+      // Handle CSV files with PapaParse
+      Papa.parse(file, {
+        header: true,
+        skipEmptyLines: true,
+        dynamicTyping: true,
+        complete: (results) => {
+          processLoadedData(results.data);
+        },
+        error: (error) => {
+          console.error('Error parsing CSV:', error);
+          statusElement.textContent = `Error: ${error.message}`;
+          statusElement.className = 'error-message';
+          isLoading = false;
+          updateProcessButton();
+        }
+      });
+    }
+  });
+}
+
+// Update process button state
+function updateProcessButton() {
+  // Check if files have been selected
+  const vantageFileSelected = vantageFileInput.files.length > 0;
+  const puprimeFileSelected = puprimeFileInput.files.length > 0;
+  const starTraderFileSelected = starTraderFileInput.files.length > 0;
+  
+  // If any file is selected OR data is already loaded, enable the button
+  const filesSelected = vantageFileSelected || puprimeFileSelected || starTraderFileSelected;
+  const dataLoaded = vantageData.length > 0 || puprimeData.length > 0 || starTraderData.length > 0;
+  const shouldBeDisabled = isLoading || (!filesSelected && !dataLoaded);
+  
+  processButton.disabled = shouldBeDisabled;
+  
+  if (isLoading) {
+    processButton.classList.add('loading');
+  } else {
+    processButton.classList.remove('loading');
+  }
+}
+
+// Direct event listeners for file inputs to update button state immediately
+vantageFileInput.addEventListener('change', updateProcessButton);
+puprimeFileInput.addEventListener('change', updateProcessButton);
+starTraderFileInput.addEventListener('change', updateProcessButton);
+
+// Toggle filters display
+toggleFiltersButton.addEventListener('click', function() {
+  const isVisible = filterSection.style.display !== 'none';
+  filterSection.style.display = isVisible ? 'none' : 'block';
+  toggleFiltersButton.textContent = isVisible ? 'Show Advanced Filters' : 'Hide Advanced Filters';
+});
+
+// Display status message
+function displayStatus(message, type = 'info') {
+  statusMessage.textContent = message;
+  statusMessage.style.display = 'block';
+  
+  // Reset color
+  statusMessage.style.color = 'var(--text-color)';
+  statusMessage.style.backgroundColor = 'var(--filter-bg)';
+  
+  // Set color based on type
+  if (type === 'error') {
+    statusMessage.style.color = 'var(--error-color)';
+    statusMessage.style.backgroundColor = 'rgba(255, 0, 51, 0.1)';
+  } else if (type === 'success') {
+    statusMessage.style.color = 'var(--success-color)';
+    statusMessage.style.backgroundColor = 'rgba(0, 255, 65, 0.1)';
+  }
+}
+
+// Tab navigation
+function setupTabs() {
+  summaryTabButton.addEventListener('click', function() {
+    summaryTabButton.classList.add('active');
+    bulkCheckTabButton.classList.remove('active');
+    columnManagerTabButton.classList.remove('active');
+    summaryTabContent.classList.add('active');
+    bulkCheckTabContent.classList.remove('active');
+    columnManagerTabContent.classList.remove('active');
+  });
+  
+  bulkCheckTabButton.addEventListener('click', function() {
+    bulkCheckTabButton.classList.add('active');
+    summaryTabButton.classList.remove('active');
+    columnManagerTabButton.classList.remove('active');
+    bulkCheckTabContent.classList.add('active');
+    summaryTabContent.classList.remove('active');
+    columnManagerTabContent.classList.remove('active');
+  });
+  
+  columnManagerTabButton.addEventListener('click', function() {
+    columnManagerTabButton.classList.add('active');
+    summaryTabButton.classList.remove('active');
+    bulkCheckTabButton.classList.remove('active');
+    columnManagerTabContent.classList.add('active');
+    summaryTabContent.classList.remove('active');
+    bulkCheckTabContent.classList.remove('active');
+    updateColumnManager();
+  });
+}
+
+// Remove duplicate IDs/Emails, keeping the one with the highest equity
+function removeDuplicateIdentifiers(data) {
+  const uniqueMap = new Map();
+  
+  // First pass - find highest equity entry for each identifier
+  data.forEach(item => {
+    const identifier = item.identifier.toLowerCase(); // Use lowercase for case-insensitive comparison
+    const currentEquity = parseFloat(item.equity) || 0;
+    
+    if (!uniqueMap.has(identifier) || currentEquity > (parseFloat(uniqueMap.get(identifier).equity) || 0)) {
+      uniqueMap.set(identifier, item);
+    }
+  });
+  
+  // Convert map back to array
+  return Array.from(uniqueMap.values());
+}
+
+// Process data and remove duplicates (updated to use column mappings)
+function processData() {
+  if (vantageData.length === 0 && puprimeData.length === 0 && starTraderData.length === 0) {
+    displayStatus('Please upload at least one broker data file', 'error');
+    return;
+  }
+  
+  isLoading = true;
+  updateProcessButton();
+  displayStatus('Processing data...', 'info');
+  
+  try {
+    summaryData = [];
+    const stats = {
+      total: 0,
+      vantage: 0,
+      puprime: 0,
+      starTrader: 0,
+      duplicatesRemoved: 0
+    };
+    
+    // Process Vantage data using column mappings
+    vantageData.forEach(account => {
+      const record = {
+        broker: 'Vantage'
+      };
+      
+      // Extract all mapped values
+      for (const standardColumn of Object.keys(COLUMN_VOCABULARY)) {
+        const value = extractMappedValue(account, 'vantage', standardColumn);
+        if (value !== null) {
+          if (standardColumn === 'equity' || standardColumn === 'balance') {
+            record[standardColumn] = parseFloat(value) || 0;
+          } else {
+            record[standardColumn] = String(value);
+          }
+        }
+      }
+      
+      // Only add if we have an identifier
+      if (record.identifier !== undefined && record.identifier !== null) {
+        summaryData.push(record);
+        stats.vantage++;
+        stats.total++;
+      }
+    });
+    
+    // Process PuPrime data using column mappings
+    puprimeData.forEach(account => {
+      const record = {
+        broker: 'PuPrime'
+      };
+      
+      // Extract all mapped values
+      for (const standardColumn of Object.keys(COLUMN_VOCABULARY)) {
+        const value = extractMappedValue(account, 'puprime', standardColumn);
+        if (value !== null) {
+          if (standardColumn === 'equity' || standardColumn === 'balance') {
+            record[standardColumn] = parseFloat(value) || 0;
+          } else {
+            record[standardColumn] = String(value);
+          }
+        }
+      }
+      
+      // Only add if we have an identifier
+      if (record.identifier !== undefined && record.identifier !== null) {
+        summaryData.push(record);
+        stats.puprime++;
+        stats.total++;
+      }
+    });
+    
+    // Process StarTrader data using column mappings
+    starTraderData.forEach(account => {
+      const record = {
+        broker: 'StarTrader'
+      };
+      
+      // Extract all mapped values
+      for (const standardColumn of Object.keys(COLUMN_VOCABULARY)) {
+        const value = extractMappedValue(account, 'starTrader', standardColumn);
+        if (value !== null) {
+          if (standardColumn === 'equity' || standardColumn === 'balance') {
+            record[standardColumn] = parseFloat(value) || 0;
+          } else {
+            record[standardColumn] = String(value);
+          }
+        }
+      }
+      
+      // Only add if we have an identifier
+      if (record.identifier !== undefined && record.identifier !== null) {
+        summaryData.push(record);
+        stats.starTrader++;
+        stats.total++;
+      }
+    });
+    
+    // Remove duplicates if the toggle is checked
+    if (removeDuplicatesToggle.checked) {
+      const originalCount = summaryData.length;
+      summaryData = removeDuplicateIdentifiers(summaryData);
+      stats.duplicatesRemoved = originalCount - summaryData.length;
+      stats.total = summaryData.length; // Update total count after removing duplicates
+    }
+    
+    // Initialize visible columns with defaults (only those that have data)
+    visibleColumns.clear();
+    DEFAULT_VISIBLE_COLUMNS.forEach(col => {
+      if (allAvailableColumns.has(col)) {
+        visibleColumns.add(col);
+      }
+    });
+    
+    let summaryText = `Generated summary for ${stats.total} accounts (${stats.vantage} Vantage, ${stats.puprime} PuPrime, ${stats.starTrader} StarTrader)`;
+    
+    if (stats.duplicatesRemoved > 0) {
+      summaryText += `. Removed ${stats.duplicatesRemoved} duplicate IDs/Emails.`;
+    }
+    
+    displayStatus(`Processing complete. ${summaryText}`, 'success');
+    
+    setupFilters();
+    applyFilters();
+    updateColumnManager();
+    
+    resultsTabsContainer.style.display = 'block';
+  } catch (error) {
+    console.error('Error processing data:', error);
+    displayStatus(`Error processing data: ${error.message}`, 'error');
+  } finally {
+    isLoading = false;
+    updateProcessButton();
+  }
+}
+
+// Bulk check functionality (updated for dynamic columns and extraction)
+function setupBulkCheck() {
+  bulkCheckButton.addEventListener('click', function() {
+    if (summaryData.length === 0) {
+      alert('Please upload and process data first.');
+      return;
+    }
+    
+    // The performBulkCheck function will now handle extraction from the raw input
+    performBulkCheck();
+  });
+  
+  bulkDownloadButton.addEventListener('click', function() {
+    if (bulkCheckResults.length === 0) {
+      alert('No results to download.');
+      return;
+    }
+    
+    // Prepare data for CSV export using visible columns
+    let exportData = [];
+    
+    const orderedColumns = DEFAULT_VISIBLE_COLUMNS.filter(col => visibleColumns.has(col));
+    visibleColumns.forEach(col => {
+      if (!orderedColumns.includes(col)) {
+        orderedColumns.push(col);
+      }
+    });
+    
+    bulkCheckResults.forEach(result => {
+      if (result.found) {
+        // Add each record as a separate row
+        result.records.forEach(record => {
+          const exportRow = { 'Status': 'Found' };
+          orderedColumns.forEach(col => {
+            const displayName = col.charAt(0).toUpperCase() + col.slice(1).replace(/([A-Z])/g, ' $1');
+            exportRow[displayName] = record[col] !== null && record[col] !== undefined ? record[col] : '-';
+          });
+          exportData.push(exportRow);
+        });
+      } else {
+        // Add not found records
+        const exportRow = { 'Status': 'Not Found' };
+        orderedColumns.forEach(col => {
+          const displayName = col.charAt(0).toUpperCase() + col.slice(1).replace(/([A-Z])/g, ' $1');
+          exportRow[displayName] = col === 'identifier' ? result.identifier : '-';
+        });
+        exportData.push(exportRow);
+      }
+    });
+    
+    // Convert to CSV
+    const csv = Papa.unparse(exportData);
+    
+    // Create download link
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.setAttribute('download', 'bulk_check_results.csv');
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  });
+  
+  // Event listeners for bulk check options
+  showOnlyMatches.addEventListener('change', function() {
+    if (bulkCheckResults.length > 0) {
+      displayBulkResults();
+    }
+  });
+  
+  caseSensitive.addEventListener('change', function() {
+    if (bulkCheckResults.length > 0) {
+      performBulkCheck(); // Re-run the check with new case sensitivity setting
+    }
+  });
+  
+  // Add event listeners for bulk filters
+  [bulkMinEquity, bulkMaxEquity, bulkMinBalance, bulkMaxBalance].forEach(input => {
+    input.addEventListener('change', function() {
+      if (bulkCheckResults.length > 0) {
+        performBulkCheck(); // Re-run the check with new filter settings
+      }
+    });
+  });
+}
+
+// Perform bulk check with equity and balance filtering, now also extracts from raw input
+function performBulkCheck() {
+  isLoading = true;
+  bulkCheckButton.disabled = true;
+  bulkCheckButton.textContent = 'Processing...';
+  bulkCheckButton.classList.add('loading');
+  
+  bulkResults.innerHTML = '<p>Processing...</p>';
+  
+  const rawInputText = bulkCheckInput.value.trim();
+
+  setTimeout(() => {
+    bulkCheckResults = [];
+    
+    // Extract emails
+    const emailRegex = /[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/g;
+    const extractedEmails = [...new Set(rawInputText.match(emailRegex) || [])]; // Use Set for unique emails
+
+    // Extract 6 to 8 digit numbers
+    // This regex ensures we match whole numbers of 6-8 digits, not parts of larger numbers.
+    const numberRegex = /(?<!\d)\b\d{6,8}\b(?!\d)/g;
+    const extractedNumbers = [...new Set(rawInputText.match(numberRegex) || [])]; // Use Set for unique numbers
+
+    // Combine all extracted identifiers
+    const identifiersToCheck = [...extractedEmails, ...extractedNumbers];
+
+    if (identifiersToCheck.length === 0) {
+      bulkResults.innerHTML = '<p>No emails or 6-8 digit numbers found in the input. Please ensure your input contains valid identifiers.</p>';
+      bulkDownloadButton.style.display = 'none';
+      bulkCheckButton.disabled = false;
+      bulkCheckButton.textContent = 'Execute Bulk Check';
+      bulkCheckButton.classList.remove('loading');
+      isLoading = false;
+      return;
+    }
+
+    // For each extracted identifier, check if it exists in the data
+    identifiersToCheck.forEach(identifier => {
+      // Check if we should use case-sensitive comparison
+      const isCaseSensitive = caseSensitive.checked;
+      
+      // Find matches in summary data
+      let matches = summaryData.filter(item => {
+        if (!item.identifier) return false; // Ensure identifier exists in the data record
+        
+        const itemIdentifier = String(item.identifier); // Convert to string for comparison
+        
+        if (isCaseSensitive) {
+          return itemIdentifier === identifier;
+        } else {
+          return itemIdentifier.toLowerCase() === identifier.toLowerCase();
+        }
+      });
+      
+      // Apply equity filters to the matches
+      const minEquityValue = parseFloat(bulkMinEquity.value) || null;
+      const maxEquityValue = parseFloat(bulkMaxEquity.value) || null;
+      
+      if (minEquityValue !== null) {
+        matches = matches.filter(item => {
+          const equity = parseFloat(item.equity) || 0;
+          return equity >= minEquityValue;
+        });
+      }
+      
+      if (maxEquityValue !== null) {
+        matches = matches.filter(item => {
+          const equity = parseFloat(item.equity) || 0;
+          return equity <= maxEquityValue;
+        });
+      }
+      
+      // Apply balance filters to the matches
+      const minBalanceValue = parseFloat(bulkMinBalance.value) || null;
+      const maxBalanceValue = parseFloat(bulkMaxBalance.value) || null;
+      
+      if (minBalanceValue !== null) {
+        matches = matches.filter(item => {
+          if (item.balance === null || item.balance === undefined) return false;
+          const balance = parseFloat(item.balance) || 0;
+          return balance >= minBalanceValue;
+        });
+      }
+      
+      if (maxBalanceValue !== null) {
+        matches = matches.filter(item => {
+          if (item.balance === null || item.balance === undefined) return false;
+          const balance = parseFloat(item.balance) || 0;
+          return balance <= maxBalanceValue;
+        });
+      }
+      
+      // Add result to bulk check results
+      const result = {
+        identifier: identifier, // This is the identifier from the input text
+        found: matches.length > 0,
+        matches: matches.length,
+        records: matches // These are the full data records that matched
+      };
+      
+      bulkCheckResults.push(result);
+    });
+    
+    // Display results
+    displayBulkResults();
+    
+    // Enable download button
+    bulkDownloadButton.style.display = 'block';
+    
+    // Reset button state
+    bulkCheckButton.disabled = false;
+    bulkCheckButton.textContent = 'Execute Bulk Check';
+    bulkCheckButton.classList.remove('loading');
+    isLoading = false;
+  }, 100); // Small delay for UI update
+}
+
+// Display bulk check results (updated for dynamic columns)
+function displayBulkResults() {
+  // Filter results if show only matches is checked
+  let resultsToShow = bulkCheckResults;
+  if (showOnlyMatches.checked) {
+    resultsToShow = bulkCheckResults.filter(result => result.found);
+  }
+  
+  if (resultsToShow.length === 0) {
+    bulkResults.innerHTML = '<p>No matching records found based on your criteria.</p>';
+    bulkDownloadButton.style.display = 'none';
+    return;
+  }
+  
+  // Build stats summary
+  let resultsHtml = `
+    <div class="stats-container">
+      <strong>TOTAL CHECKED: ${bulkCheckResults.length}</strong> | 
+      FOUND: ${bulkCheckResults.filter(r => r.found).length} | 
+      NOT FOUND: ${bulkCheckResults.filter(r => !r.found).length}
+      ${bulkMinEquity.value ? ` | MIN EQUITY: ${bulkMinEquity.value}` : ''}
+      ${bulkMaxEquity.value ? ` | MAX EQUITY: ${bulkMaxEquity.value}` : ''}
+      ${bulkMinBalance.value ? ` | MIN BALANCE: ${bulkMinBalance.value}` : ''}
+      ${bulkMaxBalance.value ? ` | MAX BALANCE: ${bulkMaxBalance.value}` : ''}
+    </div>
+  `;
+  
+  // Get visible columns for the table
+  const orderedColumns = DEFAULT_VISIBLE_COLUMNS.filter(col => visibleColumns.has(col));
+  visibleColumns.forEach(col => {
+    if (!orderedColumns.includes(col)) {
+      orderedColumns.push(col);
+    }
+  });
+  
+  // Prepend 'Input Identifier' column to the ordered columns for the bulk check display
+  const displayColumns = ['Input Identifier', ...orderedColumns.map(col => col.charAt(0).toUpperCase() + col.slice(1).replace(/([A-Z])/g, ' $1'))];
+
+  // Create a table for results
+  resultsHtml += `
+    <div class="table-container">
+      <table>
+        <thead>
+          <tr>
+            <th>Status</th>
+  `;
+  
+  displayColumns.forEach(colName => {
+    resultsHtml += `<th>${colName}</th>`;
+  });
+  
+  resultsHtml += `
+          </tr>
+        </thead>
+        <tbody>
+  `;
+  
+  // Add rows to the table
+  resultsToShow.forEach((result, index) => {
+    const rowClass = index % 2 === 0 ? '' : 'style="background-color: var(--table-stripe);"';
+    const statusClass = result.found ? 'status-found' : 'status-not-found';
+    
+    if (result.found) {
+        result.records.forEach((record, recordIndex) => {
+            resultsHtml += `<tr ${rowClass}>`;
+            resultsHtml += `<td class="${statusClass}">${recordIndex === 0 ? result.identifier : ''}</td>`; // Display input identifier only once
+            
+            orderedColumns.forEach(colName => {
+                const value = record[colName];
+                const displayValue = (value !== null && value !== undefined) ? value : '-';
+                resultsHtml += `<td>${displayValue}</td>`;
+            });
+            resultsHtml += '</tr>';
+        });
+    } else {
+        resultsHtml += `<tr ${rowClass}>`;
+        resultsHtml += `<td class="${statusClass}">${result.identifier}</td>`;
+        orderedColumns.forEach(colName => {
+            resultsHtml += `<td>-</td>`; // No data found for this identifier
+        });
+        resultsHtml += '</tr>';
+    }
+  });
+  
+  resultsHtml += `
+        </tbody>
+      </table>
+    </div>
+  `;
+  
+  bulkResults.innerHTML = resultsHtml;
+  bulkDownloadButton.style.display = 'block';
+}
+
+// Set up download functionality (updated for dynamic columns)
+downloadButton.addEventListener('click', function() {
+  if (filteredData.length === 0) {
+    alert('No data to download.');
+    return;
+  }
+  
+  // Get visible columns for export
+  const orderedColumns = DEFAULT_VISIBLE_COLUMNS.filter(col => visibleColumns.has(col));
+  visibleColumns.forEach(col => {
+    if (!orderedColumns.includes(col)) {
+      orderedColumns.push(col);
+    }
+  });
+  
+  // Prepare export data
+  const exportData = filteredData.map(item => {
+    const exportRow = {};
+    orderedColumns.forEach(col => {
+      const displayName = col.charAt(0).toUpperCase() + col.slice(1).replace(/([A-Z])/g, ' $1');
+      exportRow[displayName] = item[col] !== null && item[col] !== undefined ? item[col] : '';
+    });
+    return exportRow;
+  });
+  
+  // Convert to CSV
+  const csv = Papa.unparse(exportData);
+  
+  // Create download link
+  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.setAttribute('download', 'broker_summary.csv');
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+});
+
+// Setup column mapping event listeners
+autoMapButton.addEventListener('click', function() {
+  // Auto-map is already done when the interface is shown
+  applyColumnMappings();
+});
+
+skipMappingButton.addEventListener('click', function() {
+  columnMappingContainer.style.display = 'none';
+});
+
+applyMappingButton.addEventListener('click', function() {
+  applyColumnMappings();
+});
+
+// Setup column manager event listeners
+selectEssential.addEventListener('click', () => setColumnPreset('essential'));
+selectFinancial.addEventListener('click', () => setColumnPreset('financial'));
+selectAll.addEventListener('click', () => setColumnPreset('all'));
+selectNone.addEventListener('click', () => setColumnPreset('none'));
+
+applyColumnSelection.addEventListener('click', function() {
+  applyFilters();
+  // Switch to summary tab to see the changes
+  summaryTabButton.click();
+});
+
+// Initialize the application
+function init() {
+  initTheme();
+  handleFileUpload(vantageFileInput, vantageStatus, 'vantage');
+  handleFileUpload(puprimeFileInput, puprimeStatus, 'puprime');
+  handleFileUpload(starTraderFileInput, starTraderStatus, 'starTrader');
+  processButton.addEventListener('click', processData);
+  
+  // Set up tabs
+  setupTabs();
+  
+  // Set up bulk check functionality
+  setupBulkCheck();
+  
+  // Initialize visible columns
+  DEFAULT_VISIBLE_COLUMNS.forEach(col => visibleColumns.add(col));
+  
+  // Ensure the button state is correct when the page loads
+  updateProcessButton();
+}
+
+// Start the app
+document.addEventListener('DOMContentLoaded', init);
+  </script>
+</body>
+
+</html>
