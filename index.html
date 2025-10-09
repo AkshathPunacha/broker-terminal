@@ -28,6 +28,23 @@
       --shadow: rgba(0, 255, 65, 0.1);
       --glow: 0 0 5px rgba(0, 255, 65, 0.3);
     }
+    :root[data-theme="light"] {
+      --bg-color: #f8fafc;
+      --card-bg: #ffffff;
+      --text-color: #0f172a;
+      --muted-text: #475569;
+      --success-color: #16a34a;
+      --warning-color: #c2410c;
+      --error-color: #b91c1c;
+      --accent-color: #0ea5e9;
+      --border-color: #e5e7eb;
+      --input-bg: #f1f5f9;
+      --filter-bg: #f8fafc;
+      --table-border: #e2e8f0;
+      --table-stripe: #f8fafc;
+      --glow: none;
+    }
+
 
     * {
       box-sizing: border-box;
@@ -258,7 +275,7 @@
     }
 
     table {
-      width: 100%;
+      min-width: 100%;
       border-collapse: collapse;
       margin-top: 15px;
       background-color: var(--card-bg);
@@ -446,11 +463,89 @@
       background-color: #cc0029;
     }
 
-    .table-container {
-      overflow-x: auto;
+    .table-wrapper {
       max-width: 100%;
       border: 1px solid var(--border-color);
       border-radius: 8px;
+      position: relative;
+      background-color: rgba(0, 0, 0, 0.2);
+      padding: 16px 12px 12px;
+    }
+
+    .table-slider {
+      margin-bottom: 12px;
+      padding: 0 4px;
+    }
+
+    .scroll-sync-slider {
+      width: 100%;
+      appearance: none;
+      height: 8px;
+      border-radius: 999px;
+      background: rgba(0, 255, 65, 0.15);
+      box-shadow: inset 0 0 0 1px var(--border-color);
+      outline: none;
+      cursor: pointer;
+      transition: background 0.2s ease;
+    }
+
+    .scroll-sync-slider:hover {
+      background: rgba(0, 255, 65, 0.25);
+    }
+
+    .scroll-sync-slider:disabled {
+      cursor: not-allowed;
+      background: rgba(255, 255, 255, 0.08);
+      box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.1);
+    }
+
+    .scroll-sync-slider::-webkit-slider-thumb {
+      appearance: none;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: var(--button-primary);
+      box-shadow: var(--glow);
+      border: 1px solid var(--border-color);
+      transition: transform 0.2s ease, background 0.2s ease;
+    }
+
+    .scroll-sync-slider:active::-webkit-slider-thumb {
+      transform: scale(1.05);
+      background: var(--button-primary-hover);
+    }
+
+    .scroll-sync-slider::-moz-range-track {
+      height: 8px;
+      border-radius: 999px;
+      background: transparent;
+    }
+
+    .scroll-sync-slider::-moz-range-thumb {
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: var(--button-primary);
+      border: 1px solid var(--border-color);
+      box-shadow: var(--glow);
+      transition: transform 0.2s ease, background 0.2s ease;
+    }
+
+    .scroll-sync-slider:active::-moz-range-thumb {
+      transform: scale(1.05);
+      background: var(--button-primary-hover);
+    }
+
+    .table-scroll {
+      overflow-x: auto;
+      max-width: 100%;
+      scrollbar-width: thin;
+    }
+
+    .table-scroll-body {
+      overflow-x: auto;
+      max-width: 100%;
+      scrollbar-width: thin;
     }
 
     .toggle-filters {
@@ -532,6 +627,11 @@
       border-color: var(--success-color);
       box-shadow: var(--glow);
       outline: none;
+    }
+
+    .invalid-value {
+      color: #ff6b81;
+      font-weight: bold;
     }
 
     .bulk-results {
@@ -1020,9 +1120,12 @@
           </div>
         </div>
 
-        <div class="table-container">
-          <div id="resultsTable"></div>
-        </div>
+    <div class="table-wrapper" id="summaryTableWrapper">
+      <div class="table-slider">
+        <input type="range" class="scroll-sync-slider" min="0" max="0" value="0" step="1">
+      </div>
+      <div class="table-scroll table-scroll-body"><div id="resultsTable"></div></div>
+    </div>
 
         <div id="statsContainer" class="stats-container"></div>
 
@@ -1056,6 +1159,18 @@
           <div class="checkbox-item highlight-new">
             <label for="bulkMaxBalance">Max Balance:</label>
             <input type="number" id="bulkMaxBalance" class="filter-input" placeholder="999999" style="width: 100px">
+          </div>
+          <div class="checkbox-item highlight-new">
+            <label for="bulkIdentifierFilter">Input Identifier:</label>
+            <select id="bulkIdentifierFilter" class="filter-input" style="width: 200px">
+              <option value="">All Identifiers</option>
+            </select>
+          </div>
+          <div class="checkbox-item highlight-new">
+            <label for="bulkMarkerFilter">Marker:</label>
+            <select id="bulkMarkerFilter" class="filter-input" style="width: 200px">
+              <option value="">All Markers</option>
+            </select>
           </div>
         </div>
 
@@ -1097,6 +1212,18 @@ let summaryData = [];
 let filteredData = [];
 let bulkCheckResults = [];
 let isLoading = false;
+let summaryLookup = new Map();
+let filtersInitialized = false;
+const tableScrollSyncRegistry = new Map();
+
+window.addEventListener('resize', () => {
+  tableScrollSyncRegistry.forEach(updateFn => updateFn());
+});
+
+const ALLOWED_ACCOUNT_TYPES_PUPRIME = new Set(['mt5 standard', 'standard']);
+const ALLOWED_ACCOUNT_TYPES_VANTAGE = new Set(['standard stp']);
+const ALLOWED_PLATFORMS_VANTAGE = new Set(['mt5']);
+const ALLOWED_CURRENCIES = new Set(['usd', 'eur', 'gbp']);
 
 // Column mapping and management
 let allAvailableColumns = new Map(); // Map of standard column name -> { sources: [], originalNames: {} }
@@ -1122,6 +1249,19 @@ const COLUMN_VOCABULARY = {
   'equity': ['Account Equity', 'AccountEquity', 'account_equity', 'Equity', 'equity'],
   'balance': ['Balance', 'balance', 'Account Balance', 'AccountBalance', 'account_balance'],
   'accountJourney': ['Account Journey', 'AccountJourney', 'account_journey', 'Journey', 'journey', 'Status', 'status']
+};
+
+const COLUMN_LABEL_OVERRIDES = {
+  identifier: 'Identifier',
+  broker: 'Broker',
+  account: 'Account',
+  accountType: 'Account Type',
+  platform: 'Platform',
+  currency: 'Currency',
+  date: 'Date',
+  equity: 'Equity',
+  balance: 'Balance',
+  accountJourney: 'Account Journey'
 };
 
 // Default visible columns
@@ -1207,16 +1347,326 @@ const bulkMinEquity = document.getElementById('bulkMinEquity');
 const bulkMaxEquity = document.getElementById('bulkMaxEquity');
 const bulkMinBalance = document.getElementById('bulkMinBalance');
 const bulkMaxBalance = document.getElementById('bulkMaxBalance');
+const bulkIdentifierFilter = document.getElementById('bulkIdentifierFilter');
+const bulkMarkerFilter = document.getElementById('bulkMarkerFilter');
 
-// Theme management (simplified for hacker theme)
-function initTheme() {
-  // Always dark theme for hacker aesthetic
-  themeToggle.checked = true;
+function debounce(fn, delay = 200) {
+  let timeoutId;
+  return function(...args) {
+    clearTimeout(timeoutId);
+    timeoutId = setTimeout(() => fn.apply(this, args), delay);
+  };
 }
 
+function toNumber(value) {
+  if (value === undefined || value === null || value === '') return null;
+  const num = Number(value);
+  return Number.isFinite(num) ? num : null;
+}
+
+function prepareRecord(record) {
+  if (record.identifier !== undefined && record.identifier !== null) {
+    const trimmedId = String(record.identifier).trim();
+    if (trimmedId) {
+      record.identifier = trimmedId;
+      record.identifierNormalized = trimmedId.toLowerCase();
+    } else {
+      record.identifier = null;
+      record.identifierNormalized = null;
+    }
+  } else {
+    record.identifierNormalized = null;
+  }
+
+  record.equityValue = toNumber(record.equity);
+  record.balanceValue = toNumber(record.balance);
+
+  const parsedDate = record.date !== undefined && record.date !== null ? Date.parse(record.date) : NaN;
+  record.dateValue = Number.isNaN(parsedDate) ? null : parsedDate;
+
+  const searchParts = [];
+  Object.entries(record).forEach(([key, value]) => {
+    if (value === null || value === undefined) return;
+    if (typeof value === 'object') return;
+    if (key === '_searchTarget' || key === 'identifierNormalized' || key === 'equityValue' || key === 'balanceValue' || key === 'dateValue') return;
+    searchParts.push(String(value).toLowerCase());
+  });
+  record._searchTarget = searchParts.join(' ');
+}
+
+function buildSummaryLookup() {
+  summaryLookup.clear();
+  summaryData.forEach(record => {
+    if (!record.identifierNormalized) return;
+    const key = record.identifierNormalized;
+    if (!summaryLookup.has(key)) {
+      summaryLookup.set(key, []);
+    }
+    summaryLookup.get(key).push(record);
+  });
+}
+
+function getOrderedColumns() {
+  const ordered = DEFAULT_VISIBLE_COLUMNS.filter(col => visibleColumns.has(col));
+  visibleColumns.forEach(col => {
+    if (!ordered.includes(col)) {
+      ordered.push(col);
+    }
+  });
+  return ordered;
+}
+
+function getMappedColumnsForBroker(brokerKey) {
+  const mapped = new Set(Object.keys(COLUMN_VOCABULARY));
+  const brokerMap = columnMappings.get(brokerKey);
+  if (brokerMap) {
+    brokerMap.forEach(value => {
+      if (value && value !== '__skip__') {
+        mapped.add(value);
+      }
+    });
+  }
+  return Array.from(mapped);
+}
+
+function getStandardColumnOptions() {
+  const optionMap = new Map();
+  Object.keys(COLUMN_VOCABULARY).forEach(name => {
+    optionMap.set(name, getColumnLabel(name));
+  });
+  allAvailableColumns.forEach((info, name) => {
+    optionMap.set(name, info.label || getColumnLabel(name));
+  });
+  columnMappings.forEach(mapping => {
+    mapping.forEach(value => {
+      optionMap.set(value, getColumnLabel(value));
+    });
+  });
+  return Array.from(optionMap.entries()).sort((a, b) => a[1].localeCompare(b[1], undefined, { sensitivity: 'base' }));
+}
+
+function getColumnLabel(columnName) {
+  const info = allAvailableColumns.get(columnName);
+  if (info && info.label) {
+    return info.label;
+  }
+  if (COLUMN_LABEL_OVERRIDES[columnName]) {
+    return COLUMN_LABEL_OVERRIDES[columnName];
+  }
+  if (!columnName) return '';
+  return String(columnName)
+    .replace(/_/g, ' ')
+    .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .replace(/^./, c => c.toUpperCase());
+}
+
+function ensureColumnInfo(columnName, label, broker, originalColumn) {
+  if (!allAvailableColumns.has(columnName)) {
+    allAvailableColumns.set(columnName, { sources: [], originalNames: {}, label: label || getColumnLabel(columnName) });
+  }
+  const columnInfo = allAvailableColumns.get(columnName);
+  if (label && (!columnInfo.label || columnInfo.label === columnName)) {
+    columnInfo.label = label;
+  }
+  if (broker && !columnInfo.sources.includes(broker)) {
+    columnInfo.sources.push(broker);
+  }
+  if (broker && originalColumn) {
+    columnInfo.originalNames[broker] = originalColumn;
+  }
+  return columnInfo;
+}
+
+function createOptionElement(value, label, selected = false) {
+  const option = document.createElement('option');
+  option.value = value;
+  option.textContent = label;
+  option.dataset.label = label;
+  if (selected) {
+    option.selected = true;
+  }
+  return option;
+}
+
+function isDisallowedValue(record, columnName, value) {
+  if (value === null || value === undefined) {
+    return false;
+  }
+
+  if (columnName === 'balance') {
+    let numericValue = typeof record?.balanceValue === 'number' ? record.balanceValue : null;
+    if (numericValue === null) {
+      const parsed = toNumber(value);
+      numericValue = parsed !== null ? parsed : null;
+    }
+    if (numericValue !== null && numericValue < 100) {
+      return true;
+    }
+  }
+
+  if (columnName === 'currency') {
+    const normalizedCurrency = String(value).trim().toLowerCase();
+    return normalizedCurrency ? !ALLOWED_CURRENCIES.has(normalizedCurrency) : false;
+  }
+
+  const broker = record?.broker;
+  if (!broker) {
+    return false;
+  }
+
+  const normalizedValue = String(value).trim().toLowerCase();
+  if (!normalizedValue) {
+    return false;
+  }
+
+  if (broker === 'PuPrime') {
+    if (columnName === 'accountType') {
+      return !ALLOWED_ACCOUNT_TYPES_PUPRIME.has(normalizedValue);
+    }
+  } else if (broker === 'Vantage') {
+    if (columnName === 'platform') {
+      return !ALLOWED_PLATFORMS_VANTAGE.has(normalizedValue);
+    }
+    if (columnName === 'accountType') {
+      return !ALLOWED_ACCOUNT_TYPES_VANTAGE.has(normalizedValue);
+    }
+  }
+
+  return false;
+}
+
+function setupTableScrollSync(wrapperId) {
+  const wrapper = document.getElementById(wrapperId);
+  if (!wrapper) return;
+
+  const slider = wrapper.querySelector('.scroll-sync-slider');
+  const scrollContainer = wrapper.querySelector('.table-scroll-body');
+  if (!slider || !scrollContainer) return;
+
+  const updateSliderMetrics = () => {
+    const scrollWidth = scrollContainer.scrollWidth;
+    const clientWidth = scrollContainer.clientWidth;
+    const maxScroll = Math.max(0, scrollWidth - clientWidth);
+
+    slider.max = maxScroll;
+    slider.disabled = maxScroll === 0;
+
+    if (slider.disabled) {
+      if (slider.value !== '0') {
+        slider.value = '0';
+      }
+      if (scrollContainer.scrollLeft !== 0) {
+        scrollContainer.scrollLeft = 0;
+      }
+      return;
+    }
+
+    const currentScroll = scrollContainer.scrollLeft;
+    if (Number(slider.value) !== currentScroll) {
+      slider.value = currentScroll;
+    }
+  };
+
+  if (wrapper.dataset.scrollSync !== '1') {
+    wrapper.dataset.scrollSync = '1';
+
+    slider.addEventListener('input', () => {
+      scrollContainer.scrollLeft = Number(slider.value);
+    });
+
+    scrollContainer.addEventListener('scroll', () => {
+      if (!slider.disabled) {
+        slider.value = scrollContainer.scrollLeft;
+      }
+    });
+  }
+
+  tableScrollSyncRegistry.set(wrapperId, updateSliderMetrics);
+  requestAnimationFrame(updateSliderMetrics);
+}
+
+function handleMappingSelectChange(event) {
+  const select = event.target;
+  if (select.value === '__custom__') {
+    const suggested = select.dataset.customLabel || '';
+    const input = prompt('Enter a name for the new standard column:', suggested);
+    if (input && input.trim()) {
+      const trimmed = input.trim();
+      let existingOption = Array.from(select.options).find(opt => opt.value === trimmed);
+      if (!existingOption) {
+        existingOption = createOptionElement(trimmed, trimmed, true);
+        const customOption = select.querySelector('option[value="__custom__"]');
+        select.insertBefore(existingOption, customOption);
+      }
+      existingOption.dataset.label = existingOption.textContent;
+      select.value = trimmed;
+      select.dataset.customLabel = trimmed;
+      select.dataset.previousValue = trimmed;
+    } else {
+      const previous = select.dataset.previousValue || '__skip__';
+      select.value = previous;
+    }
+  } else if (select.value === '__skip__') {
+    select.dataset.previousValue = '__skip__';
+    delete select.dataset.customLabel;
+  } else {
+    const currentOption = select.options[select.selectedIndex];
+    const label = currentOption ? (currentOption.dataset.label || currentOption.textContent) : select.value;
+    select.dataset.customLabel = label;
+    select.dataset.previousValue = select.value;
+  }
+}
+
+function populateMappingSelect(select, suggested) {
+  select.innerHTML = '';
+  select.appendChild(createOptionElement('__skip__', '(Skip this column)', suggested === '__skip__'));
+
+  const standardOptions = getStandardColumnOptions();
+  standardOptions.forEach(([value, label]) => {
+    const option = createOptionElement(value, label, value === suggested);
+    select.appendChild(option);
+  });
+
+  if (suggested && suggested !== '__skip__' && !standardOptions.some(([value]) => value === suggested)) {
+    const option = createOptionElement(suggested, getColumnLabel(suggested), true);
+    select.insertBefore(option, select.querySelector('option[value="__custom__"]'));
+  }
+
+  const customOption = createOptionElement('__custom__', 'Create Custom Column…');
+  customOption.removeAttribute('data-label');
+  select.appendChild(customOption);
+
+  if (!select.value || select.value === '__custom__') {
+    select.value = suggested && suggested !== '__custom__' ? suggested : '__skip__';
+  }
+
+  select.dataset.previousValue = select.value;
+  select.addEventListener('change', handleMappingSelectChange);
+
+  const selectedOption = select.options[select.selectedIndex];
+  if (selectedOption && selectedOption.value !== '__skip__') {
+    select.dataset.customLabel = selectedOption.dataset.label || selectedOption.textContent;
+  } else {
+    delete select.dataset.customLabel;
+  }
+}
+
+// Theme management with persistence
+const THEME_KEY = 'broker_theme';
+function applyTheme(mode) {
+  document.documentElement.setAttribute('data-theme', mode);
+  themeToggle.checked = (mode === 'dark');
+}
+function initTheme() {
+  const saved = localStorage.getItem(THEME_KEY) || 'dark';
+  applyTheme(saved);
+}
 themeToggle.addEventListener('change', function() {
-  // Keep it dark always for hacker theme
-  this.checked = true;
+  const next = this.checked ? 'dark' : 'light';
+  localStorage.setItem(THEME_KEY, next);
+  applyTheme(next);
 });
 
 // String similarity function for fuzzy matching
@@ -1314,25 +1764,27 @@ function showColumnMapping(detectedColumns, broker) {
     
     const suggested = mappings.get(originalColumn);
     const confidence = confidences.get(originalColumn);
-    
-    const options = ['(Skip this column)', ...Object.keys(COLUMN_VOCABULARY)];
-    const optionsHtml = options.map(option => {
-      const selected = option === suggested ? 'selected' : '';
-      const displayName = option === '(Skip this column)' ? option : option.charAt(0).toUpperCase() + option.slice(1);
-      return `<option value="${option}" ${selected}>${displayName}</option>`;
-    }).join('');
-    
+
     const confidenceClass = confidence ? `confidence-${confidence.confidence}` : '';
     const confidenceText = confidence ? `${confidence.confidence} confidence (${Math.round(confidence.score * 100)}%)` : '';
-    
-    mappingItem.innerHTML = `
-      <label>Found Column: "${originalColumn}"</label>
-      <select class="mapping-select" data-original="${originalColumn}" data-broker="${broker}">
-        ${optionsHtml}
-      </select>
-      <div class="confidence-indicator ${confidenceClass}">${confidenceText}</div>
-    `;
-    
+
+    const labelEl = document.createElement('label');
+    labelEl.textContent = `Found Column: "${originalColumn}"`;
+    mappingItem.appendChild(labelEl);
+
+    const selectEl = document.createElement('select');
+    selectEl.className = 'mapping-select';
+    selectEl.dataset.original = originalColumn;
+    selectEl.dataset.broker = broker;
+    mappingItem.appendChild(selectEl);
+
+    const confidenceEl = document.createElement('div');
+    confidenceEl.className = `confidence-indicator ${confidenceClass}`;
+    confidenceEl.textContent = confidenceText;
+    mappingItem.appendChild(confidenceEl);
+
+    populateMappingSelect(selectEl, suggested || '__skip__');
+
     columnMappingGrid.appendChild(mappingItem);
   });
   
@@ -1346,27 +1798,38 @@ function applyColumnMappings() {
   selects.forEach(select => {
     const originalColumn = select.dataset.original;
     const broker = select.dataset.broker;
-    const standardColumn = select.value;
-    
-    if (standardColumn !== '(Skip this column)') {
-      if (!columnMappings.has(broker)) {
-        columnMappings.set(broker, new Map());
+    let standardColumn = select.value;
+
+    if (standardColumn === '__custom__') {
+      standardColumn = select.dataset.customLabel ? select.dataset.customLabel.trim() : '';
+      if (!standardColumn) {
+        standardColumn = '__skip__';
       }
-      columnMappings.get(broker).set(originalColumn, standardColumn);
-      
-      // Update available columns registry
-      if (!allAvailableColumns.has(standardColumn)) {
-        allAvailableColumns.set(standardColumn, { sources: [], originalNames: {} });
-      }
-      const columnInfo = allAvailableColumns.get(standardColumn);
-      if (!columnInfo.sources.includes(broker)) {
-        columnInfo.sources.push(broker);
-      }
-      columnInfo.originalNames[broker] = originalColumn;
     }
+
+    if (standardColumn === '__skip__') {
+      const brokerMap = columnMappings.get(broker);
+      if (brokerMap) {
+        brokerMap.delete(originalColumn);
+      }
+      return;
+    }
+
+    if (!columnMappings.has(broker)) {
+      columnMappings.set(broker, new Map());
+    }
+
+    columnMappings.get(broker).set(originalColumn, standardColumn);
+
+    const selectedOption = select.options[select.selectedIndex];
+    const displayLabel = (selectedOption && (selectedOption.dataset.label || selectedOption.textContent)) || standardColumn;
+
+    ensureColumnInfo(standardColumn, displayLabel, broker, originalColumn);
+    visibleColumns.add(standardColumn);
   });
   
   columnMappingContainer.style.display = 'none';
+  updateColumnManager();
 }
 
 // Extract value using column mapping
@@ -1421,25 +1884,24 @@ function updateColumnManager() {
   sortedColumns.forEach(columnName => {
     const columnInfo = allAvailableColumns.get(columnName);
     const isVisible = visibleColumns.has(columnName);
-    
+
     const columnItem = document.createElement('div');
     columnItem.className = 'column-item';
-    
-    const displayName = columnName.charAt(0).toUpperCase() + columnName.slice(1);
-    // Convert internal broker names to display names
-    const sourcesText = columnInfo.sources.map(broker => BROKER_DISPLAY_NAMES[broker] || broker).join(', ');
-    
+
+    const displayName = getColumnLabel(columnName);
+    const sourcesText = (columnInfo?.sources || []).map(broker => BROKER_DISPLAY_NAMES[broker] || broker).join(', ');
+    const columnId = `col_${columnName.replace(/[^a-zA-Z0-9_-]/g, '_')}`;
+
     columnItem.innerHTML = `
-      <input type="checkbox" id="col_${columnName}" ${isVisible ? 'checked' : ''}>
+      <input type="checkbox" id="${columnId}" ${isVisible ? 'checked' : ''}>
       <div class="column-info">
         <div class="column-name">${displayName}</div>
-        <div class="column-sources">Available in: ${sourcesText}</div>
+        <div class="column-sources">Available in: ${sourcesText || 'N/A'}</div>
       </div>
     `;
-    
+
     columnList.appendChild(columnItem);
-    
-    // Add event listener
+
     const checkbox = columnItem.querySelector('input[type="checkbox"]');
     checkbox.addEventListener('change', function() {
       if (this.checked) {
@@ -1488,13 +1950,7 @@ function renderResults() {
   }
   
   // Get visible columns in order
-  const orderedColumns = DEFAULT_VISIBLE_COLUMNS.filter(col => visibleColumns.has(col));
-  // Add any additional visible columns not in default order
-  visibleColumns.forEach(col => {
-    if (!orderedColumns.includes(col)) {
-      orderedColumns.push(col);
-    }
-  });
+  const orderedColumns = getOrderedColumns();
   
   if (orderedColumns.length === 0) {
     resultsTable.innerHTML = '<p>No columns selected. Please select columns to display in the Column Manager tab.</p>';
@@ -1504,7 +1960,7 @@ function renderResults() {
   // Build table header
   let tableHtml = '<table><thead><tr>';
   orderedColumns.forEach(colName => {
-    const displayName = colName.charAt(0).toUpperCase() + colName.slice(1).replace(/([A-Z])/g, ' $1');
+    const displayName = getColumnLabel(colName);
     tableHtml += `<th>${displayName}</th>`;
   });
   tableHtml += '</tr></thead><tbody>';
@@ -1517,7 +1973,9 @@ function renderResults() {
     orderedColumns.forEach(colName => {
       const value = item[colName];
       const displayValue = (value !== null && value !== undefined) ? value : '-';
-      tableHtml += `<td>${displayValue}</td>`;
+      const isFlagged = isDisallowedValue(item, colName, value);
+      const cellClass = isFlagged ? ' class="invalid-value"' : '';
+      tableHtml += `<td${cellClass}>${displayValue}</td>`;
     });
     
     tableHtml += '</tr>';
@@ -1525,6 +1983,7 @@ function renderResults() {
   
   tableHtml += '</tbody></table>';
   resultsTable.innerHTML = tableHtml;
+  setupTableScrollSync('summaryTableWrapper');
 }
 
 // Update statistics
@@ -1548,11 +2007,11 @@ function updateStats() {
   let totalEquity = 0;
   let totalBalance = 0;
   filteredData.forEach(item => {
-    if (item.equity !== null && item.equity !== undefined) {
-      totalEquity += parseFloat(item.equity) || 0;
+    if (item.equityValue !== null && item.equityValue !== undefined) {
+      totalEquity += item.equityValue;
     }
-    if (item.balance !== null && item.balance !== undefined) {
-      totalBalance += parseFloat(item.balance) || 0;
+    if (item.balanceValue !== null && item.balanceValue !== undefined) {
+      totalBalance += item.balanceValue;
     }
   });
   
@@ -1577,62 +2036,34 @@ function applyFilters() {
   
   // Apply search filter
   if (filterSettings.searchTerm) {
-    filteredData = filteredData.filter(item => {
-      return (item.identifier && item.identifier.toLowerCase().includes(filterSettings.searchTerm)) ||
-             (item.broker && item.broker.toLowerCase().includes(filterSettings.searchTerm)) ||
-             (item.account && String(item.account).toLowerCase().includes(filterSettings.searchTerm)) ||
-             (item.accountJourney && item.accountJourney.toLowerCase().includes(filterSettings.searchTerm)) ||
-             (item.accountType && item.accountType.toLowerCase().includes(filterSettings.searchTerm)) ||
-             (item.platform && item.platform.toLowerCase().includes(filterSettings.searchTerm)) ||
-             (item.currency && item.currency.toLowerCase().includes(filterSettings.searchTerm));
-    });
+    filteredData = filteredData.filter(item => item._searchTarget && item._searchTarget.includes(filterSettings.searchTerm));
   }
   
   // Apply date range filter
-  if (filterSettings.startDate) {
-    filteredData = filteredData.filter(item => {
-      if (!item.date) return false;
-      const itemDate = new Date(item.date);
-      return itemDate >= filterSettings.startDate;
-    });
+  if (filterSettings.startDate !== null) {
+    filteredData = filteredData.filter(item => item.dateValue !== null && item.dateValue >= filterSettings.startDate);
   }
   
-  if (filterSettings.endDate) {
-    filteredData = filteredData.filter(item => {
-      if (!item.date) return false;
-      const itemDate = new Date(item.date);
-      return itemDate <= filterSettings.endDate;
-    });
+  if (filterSettings.endDate !== null) {
+    filteredData = filteredData.filter(item => item.dateValue !== null && item.dateValue <= filterSettings.endDate);
   }
   
   // Apply equity range filter
   if (filterSettings.minEquity !== null) {
-    filteredData = filteredData.filter(item => {
-      if (item.equity === null || item.equity === undefined) return false;
-      return parseFloat(item.equity) >= filterSettings.minEquity;
-    });
+    filteredData = filteredData.filter(item => item.equityValue !== null && item.equityValue >= filterSettings.minEquity);
   }
   
   if (filterSettings.maxEquity !== null) {
-    filteredData = filteredData.filter(item => {
-      if (item.equity === null || item.equity === undefined) return false;
-      return parseFloat(item.equity) <= filterSettings.maxEquity;
-    });
+    filteredData = filteredData.filter(item => item.equityValue !== null && item.equityValue <= filterSettings.maxEquity);
   }
   
   // Apply balance range filter
   if (filterSettings.minBalance !== null) {
-    filteredData = filteredData.filter(item => {
-      if (item.balance === null || item.balance === undefined) return false;
-      return parseFloat(item.balance) >= filterSettings.minBalance;
-    });
+    filteredData = filteredData.filter(item => item.balanceValue !== null && item.balanceValue >= filterSettings.minBalance);
   }
   
   if (filterSettings.maxBalance !== null) {
-    filteredData = filteredData.filter(item => {
-      if (item.balance === null || item.balance === undefined) return false;
-      return parseFloat(item.balance) <= filterSettings.maxBalance;
-    });
+    filteredData = filteredData.filter(item => item.balanceValue !== null && item.balanceValue <= filterSettings.maxBalance);
   }
   
   // Apply journey type filter
@@ -1658,84 +2089,88 @@ function applyFilters() {
   updateStats();
 }
 
+function resetFiltersState(applyAfterReset = true) {
+  startDateInput.value = '';
+  endDateInput.value = '';
+  minEquityInput.value = '';
+  maxEquityInput.value = '';
+  minBalanceInput.value = '';
+  maxBalanceInput.value = '';
+
+  journeyFundedCheckbox.checked = false;
+  journeyTradedCheckbox.checked = false;
+  journeyTradingCheckbox.checked = false;
+
+  brokerVantageCheckbox.checked = true;
+  brokerPuprimeCheckbox.checked = true;
+  brokerStarTraderCheckbox.checked = true;
+
+  searchInput.value = '';
+
+  filterSettings = {
+    startDate: null,
+    endDate: null,
+    minEquity: null,
+    maxEquity: null,
+    minBalance: null,
+    maxBalance: null,
+    journeyTypes: [],
+    brokers: ['Vantage', 'PuPrime', 'StarTrader'],
+    searchTerm: ''
+  };
+
+  if (applyAfterReset) {
+    applyFilters();
+  }
+}
+
 // Set up filter event listeners
 function setupFilters() {
-  // Search input
-  searchInput.addEventListener('input', function() {
-    filterSettings.searchTerm = this.value.toLowerCase();
+  if (filtersInitialized) {
+    return;
+  }
+  filtersInitialized = true;
+
+  const handleSearchInput = debounce(() => {
+    filterSettings.searchTerm = searchInput.value.trim().toLowerCase();
     applyFilters();
-  });
+  }, 150);
+
+  searchInput.addEventListener('input', handleSearchInput);
   
-  // Apply filters button
   applyFiltersButton.addEventListener('click', function() {
-    // Get date values
-    filterSettings.startDate = startDateInput.value ? new Date(startDateInput.value) : null;
-    filterSettings.endDate = endDateInput.value ? new Date(endDateInput.value) : null;
-    
-    // Get equity values
-    filterSettings.minEquity = minEquityInput.value ? parseFloat(minEquityInput.value) : null;
-    filterSettings.maxEquity = maxEquityInput.value ? parseFloat(maxEquityInput.value) : null;
-    
-    // Get balance values
-    filterSettings.minBalance = minBalanceInput.value ? parseFloat(minBalanceInput.value) : null;
-    filterSettings.maxBalance = maxBalanceInput.value ? parseFloat(maxBalanceInput.value) : null;
-    
-    // Get journey types
+    const startValue = startDateInput.value ? Date.parse(startDateInput.value) : null;
+    filterSettings.startDate = Number.isNaN(startValue) ? null : startValue;
+
+    const endValueRaw = endDateInput.value ? Date.parse(endDateInput.value) : null;
+    filterSettings.endDate = Number.isNaN(endValueRaw) ? null : (endValueRaw + 86400000 - 1);
+
+    const minEquityInputValue = minEquityInput.value ? parseFloat(minEquityInput.value) : null;
+    const maxEquityInputValue = maxEquityInput.value ? parseFloat(maxEquityInput.value) : null;
+    const minBalanceInputValue = minBalanceInput.value ? parseFloat(minBalanceInput.value) : null;
+    const maxBalanceInputValue = maxBalanceInput.value ? parseFloat(maxBalanceInput.value) : null;
+
+    filterSettings.minEquity = (minEquityInputValue !== null && !Number.isNaN(minEquityInputValue)) ? minEquityInputValue : null;
+    filterSettings.maxEquity = (maxEquityInputValue !== null && !Number.isNaN(maxEquityInputValue)) ? maxEquityInputValue : null;
+
+    filterSettings.minBalance = (minBalanceInputValue !== null && !Number.isNaN(minBalanceInputValue)) ? minBalanceInputValue : null;
+    filterSettings.maxBalance = (maxBalanceInputValue !== null && !Number.isNaN(maxBalanceInputValue)) ? maxBalanceInputValue : null;
+
     filterSettings.journeyTypes = [];
     if (journeyFundedCheckbox.checked) filterSettings.journeyTypes.push('Funded');
     if (journeyTradedCheckbox.checked) filterSettings.journeyTypes.push('Traded 30 days ago');
     if (journeyTradingCheckbox.checked) filterSettings.journeyTypes.push('Trading in 30 days');
-    
-    // Get broker types
+
     filterSettings.brokers = [];
     if (brokerVantageCheckbox.checked) filterSettings.brokers.push('Vantage');
     if (brokerPuprimeCheckbox.checked) filterSettings.brokers.push('PuPrime');
     if (brokerStarTraderCheckbox.checked) filterSettings.brokers.push('StarTrader');
-    
+
     applyFilters();
   });
-  
-  // Reset filters button
+
   resetFiltersButton.addEventListener('click', function() {
-    // Reset date inputs
-    startDateInput.value = '';
-    endDateInput.value = '';
-    
-    // Reset equity inputs
-    minEquityInput.value = '';
-    maxEquityInput.value = '';
-    
-    // Reset balance inputs
-    minBalanceInput.value = '';
-    maxBalanceInput.value = '';
-    
-    // Reset journey checkboxes - all unchecked by default
-    journeyFundedCheckbox.checked = false;
-    journeyTradedCheckbox.checked = false;
-    journeyTradingCheckbox.checked = false;
-    
-    // Reset broker checkboxes
-    brokerVantageCheckbox.checked = true;
-    brokerPuprimeCheckbox.checked = true;
-    brokerStarTraderCheckbox.checked = true;
-    
-    // Reset search
-    searchInput.value = '';
-    
-    // Reset filter settings
-    filterSettings = {
-      startDate: null,
-      endDate: null,
-      minEquity: null,
-      maxEquity: null,
-      minBalance: null,
-    maxBalance: null,
-      journeyTypes: [],
-      brokers: ['Vantage', 'PuPrime', 'StarTrader'],
-      searchTerm: ''
-    };
-    
-    applyFilters();
+    resetFiltersState();
   });
 }
 
@@ -1940,10 +2375,12 @@ function removeDuplicateIdentifiers(data) {
   
   // First pass - find highest equity entry for each identifier
   data.forEach(item => {
-    const identifier = item.identifier.toLowerCase(); // Use lowercase for case-insensitive comparison
-    const currentEquity = parseFloat(item.equity) || 0;
-    
-    if (!uniqueMap.has(identifier) || currentEquity > (parseFloat(uniqueMap.get(identifier).equity) || 0)) {
+    const identifier = item.identifierNormalized;
+    if (!identifier) return;
+
+    const currentEquity = item.equityValue !== null ? item.equityValue : 0;
+
+    if (!uniqueMap.has(identifier) || currentEquity > (uniqueMap.get(identifier).equityValue ?? 0)) {
       uniqueMap.set(identifier, item);
     }
   });
@@ -1965,6 +2402,10 @@ function processData() {
   
   try {
     summaryData = [];
+    summaryLookup.clear();
+    bulkCheckResults = [];
+    bulkResults.innerHTML = '<p>Execute a bulk check to view results.</p>';
+    bulkDownloadButton.style.display = 'none';
     const stats = {
       total: 0,
       vantage: 0,
@@ -1978,73 +2419,61 @@ function processData() {
       const record = {
         broker: 'Vantage'
       };
-      
-      // Extract all mapped values
-      for (const standardColumn of Object.keys(COLUMN_VOCABULARY)) {
+
+      const mappedColumns = getMappedColumnsForBroker('vantage');
+      mappedColumns.forEach(standardColumn => {
         const value = extractMappedValue(account, 'vantage', standardColumn);
-        if (value !== null) {
-          if (standardColumn === 'equity' || standardColumn === 'balance') {
-            record[standardColumn] = parseFloat(value) || 0;
-          } else {
-            record[standardColumn] = String(value);
-          }
+        if (value !== null && value !== undefined) {
+          record[standardColumn] = typeof value === 'string' ? value.trim() : value;
         }
-      }
-      
-      // Only add if we have an identifier
-      if (record.identifier !== undefined && record.identifier !== null) {
+      });
+
+      prepareRecord(record);
+      if (record.identifierNormalized) {
         summaryData.push(record);
         stats.vantage++;
         stats.total++;
       }
     });
-    
+
     // Process PuPrime data using column mappings
     puprimeData.forEach(account => {
       const record = {
         broker: 'PuPrime'
       };
-      
-      // Extract all mapped values
-      for (const standardColumn of Object.keys(COLUMN_VOCABULARY)) {
+
+      const mappedColumns = getMappedColumnsForBroker('puprime');
+      mappedColumns.forEach(standardColumn => {
         const value = extractMappedValue(account, 'puprime', standardColumn);
-        if (value !== null) {
-          if (standardColumn === 'equity' || standardColumn === 'balance') {
-            record[standardColumn] = parseFloat(value) || 0;
-          } else {
-            record[standardColumn] = String(value);
-          }
+        if (value !== null && value !== undefined) {
+          record[standardColumn] = typeof value === 'string' ? value.trim() : value;
         }
-      }
-      
-      // Only add if we have an identifier
-      if (record.identifier !== undefined && record.identifier !== null) {
+      });
+
+      prepareRecord(record);
+      if (record.identifierNormalized) {
         summaryData.push(record);
         stats.puprime++;
         stats.total++;
       }
     });
-    
+
     // Process StarTrader data using column mappings
     starTraderData.forEach(account => {
       const record = {
         broker: 'StarTrader'
       };
-      
-      // Extract all mapped values
-      for (const standardColumn of Object.keys(COLUMN_VOCABULARY)) {
+
+      const mappedColumns = getMappedColumnsForBroker('starTrader');
+      mappedColumns.forEach(standardColumn => {
         const value = extractMappedValue(account, 'starTrader', standardColumn);
-        if (value !== null) {
-          if (standardColumn === 'equity' || standardColumn === 'balance') {
-            record[standardColumn] = parseFloat(value) || 0;
-          } else {
-            record[standardColumn] = String(value);
-          }
+        if (value !== null && value !== undefined) {
+          record[standardColumn] = typeof value === 'string' ? value.trim() : value;
         }
-      }
-      
-      // Only add if we have an identifier
-      if (record.identifier !== undefined && record.identifier !== null) {
+      });
+
+      prepareRecord(record);
+      if (record.identifierNormalized) {
         summaryData.push(record);
         stats.starTrader++;
         stats.total++;
@@ -2059,6 +2488,8 @@ function processData() {
       stats.total = summaryData.length; // Update total count after removing duplicates
     }
     
+    const previousVisible = new Set(visibleColumns);
+
     // Initialize visible columns with defaults (only those that have data)
     visibleColumns.clear();
     DEFAULT_VISIBLE_COLUMNS.forEach(col => {
@@ -2066,6 +2497,22 @@ function processData() {
         visibleColumns.add(col);
       }
     });
+
+    if (previousVisible.size > 0) {
+      previousVisible.forEach(col => {
+        if (allAvailableColumns.has(col)) {
+          visibleColumns.add(col);
+        }
+      });
+    } else {
+      allAvailableColumns.forEach((_, col) => {
+        visibleColumns.add(col);
+      });
+    }
+
+    buildSummaryLookup();
+    updateBulkIdentifierFilterOptions();
+    updateBulkMarkerFilterOptions();
     
     let summaryText = `Generated summary for ${stats.total} accounts (${stats.vantage} Vantage, ${stats.puprime} PuPrime, ${stats.starTrader} StarTrader)`;
     
@@ -2102,13 +2549,14 @@ function setupBulkCheck() {
   });
   
   bulkDownloadButton.addEventListener('click', function() {
-    if (bulkCheckResults.length === 0) {
+    const resultsForExport = getFilteredBulkResults();
+    if (resultsForExport.length === 0) {
       alert('No results to download.');
       return;
     }
     
     // Prepare data for CSV export using visible columns
-    let exportData = [];
+    const exportData = [];
     
     const orderedColumns = DEFAULT_VISIBLE_COLUMNS.filter(col => visibleColumns.has(col));
     visibleColumns.forEach(col => {
@@ -2117,22 +2565,22 @@ function setupBulkCheck() {
       }
     });
     
-    bulkCheckResults.forEach(result => {
+    resultsForExport.forEach(result => {
       if (result.found) {
         // Add each record as a separate row
         result.records.forEach(record => {
-          const exportRow = { 'Status': 'Found' };
+          const exportRow = { 'Status': 'Found', 'Input Identifier': result.identifier, 'Marker': (result.marker || '') };
           orderedColumns.forEach(col => {
-            const displayName = col.charAt(0).toUpperCase() + col.slice(1).replace(/([A-Z])/g, ' $1');
+            const displayName = getColumnLabel(col);
             exportRow[displayName] = record[col] !== null && record[col] !== undefined ? record[col] : '-';
           });
           exportData.push(exportRow);
         });
       } else {
         // Add not found records
-        const exportRow = { 'Status': 'Not Found' };
+        const exportRow = { 'Status': 'Not Found', 'Input Identifier': result.identifier, 'Marker': (result.marker || '') };
         orderedColumns.forEach(col => {
-          const displayName = col.charAt(0).toUpperCase() + col.slice(1).replace(/([A-Z])/g, ' $1');
+          const displayName = getColumnLabel(col);
           exportRow[displayName] = col === 'identifier' ? result.identifier : '-';
         });
         exportData.push(exportRow);
@@ -2174,218 +2622,367 @@ function setupBulkCheck() {
       }
     });
   });
+
+  if (bulkIdentifierFilter) {
+    bulkIdentifierFilter.addEventListener('change', function() {
+      displayBulkResults();
+    });
+  }
+
+  if (bulkMarkerFilter) {
+    bulkMarkerFilter.addEventListener('change', function() {
+      displayBulkResults();
+    });
+  }
+}
+
+// Update identifier filter options based on the latest bulk check results
+function updateBulkIdentifierFilterOptions(preserveSelection = false) {
+  if (!bulkIdentifierFilter) return;
+
+  const previousValue = preserveSelection ? bulkIdentifierFilter.value : '';
+  const identifiers = Array.from(new Set(
+    bulkCheckResults
+      .map(result => result.identifier)
+      .filter(identifier => identifier !== undefined && identifier !== null && identifier !== '')
+  )).sort((a, b) => String(a).localeCompare(String(b), undefined, { numeric: true, sensitivity: 'base' }));
+
+  bulkIdentifierFilter.innerHTML = '';
+
+  const allOption = document.createElement('option');
+  allOption.value = '';
+  allOption.textContent = 'All Identifiers';
+  bulkIdentifierFilter.appendChild(allOption);
+
+  identifiers.forEach(identifier => {
+    const option = document.createElement('option');
+    option.value = identifier;
+    option.textContent = identifier;
+    bulkIdentifierFilter.appendChild(option);
+  });
+
+  if (preserveSelection && previousValue && identifiers.includes(previousValue)) {
+    bulkIdentifierFilter.value = previousValue;
+  } else {
+    bulkIdentifierFilter.value = '';
+  }
+
+  bulkIdentifierFilter.disabled = identifiers.length === 0;
+}
+
+// Update marker filter options based on the latest bulk check results
+function updateBulkMarkerFilterOptions(preserveSelection = false) {
+  if (!bulkMarkerFilter) return;
+
+  const previousValue = preserveSelection ? bulkMarkerFilter.value : '';
+  const normalizedMarkers = Array.from(new Set(
+    bulkCheckResults.map(result => {
+      const marker = result.marker;
+      if (marker === undefined || marker === null) return '';
+      return String(marker).trim();
+    })
+  ));
+
+  normalizedMarkers.sort((a, b) => String(a).localeCompare(String(b), undefined, { sensitivity: 'base' }));
+  const nonEmptyMarkers = normalizedMarkers.filter(marker => marker !== '');
+  const hasEmptyMarker = normalizedMarkers.some(marker => marker === '');
+
+  bulkMarkerFilter.innerHTML = '';
+
+  const allOptionMarker = document.createElement('option');
+  allOptionMarker.value = '';
+  allOptionMarker.textContent = 'All Markers';
+  bulkMarkerFilter.appendChild(allOptionMarker);
+
+  nonEmptyMarkers.forEach(marker => {
+    const option = document.createElement('option');
+    option.value = marker;
+    option.textContent = marker;
+    bulkMarkerFilter.appendChild(option);
+  });
+
+  if (hasEmptyMarker) {
+    const emptyOption = document.createElement('option');
+    emptyOption.value = '__EMPTY__';
+    emptyOption.textContent = '[No Marker]';
+    bulkMarkerFilter.appendChild(emptyOption);
+  }
+
+  if (preserveSelection && previousValue) {
+    const markerValues = new Set(nonEmptyMarkers);
+    if (hasEmptyMarker) markerValues.add('__EMPTY__');
+
+    if (markerValues.has(previousValue)) {
+      bulkMarkerFilter.value = previousValue;
+    } else {
+      bulkMarkerFilter.value = '';
+    }
+  } else {
+    bulkMarkerFilter.value = '';
+  }
+
+  const availableCount = nonEmptyMarkers.length + (hasEmptyMarker ? 1 : 0);
+  bulkMarkerFilter.disabled = availableCount === 0;
+  if (bulkMarkerFilter.disabled) {
+    bulkMarkerFilter.value = '';
+  }
+}
+
+// Get bulk check results with the active filters applied
+function getFilteredBulkResults() {
+  let results = [...bulkCheckResults];
+
+  if (bulkIdentifierFilter && !bulkIdentifierFilter.disabled) {
+    const selectedIdentifier = bulkIdentifierFilter.value;
+    if (selectedIdentifier) {
+      results = results.filter(result => result.identifier === selectedIdentifier);
+    }
+  }
+
+  if (bulkMarkerFilter && !bulkMarkerFilter.disabled) {
+    const selectedMarker = bulkMarkerFilter.value;
+    if (selectedMarker) {
+      if (selectedMarker === '__EMPTY__') {
+        results = results.filter(result => {
+          const marker = result.marker;
+          return marker === undefined || marker === null || String(marker).trim() === '';
+        });
+      } else {
+        results = results.filter(result => {
+          const marker = result.marker;
+          return String(marker === undefined || marker === null ? '' : marker).trim() === selectedMarker;
+        });
+      }
+    }
+  }
+
+  if (showOnlyMatches.checked) {
+    results = results.filter(result => result.found);
+  }
+
+  return results;
 }
 
 // Perform bulk check with equity and balance filtering, now also extracts from raw input
+
 function performBulkCheck() {
   isLoading = true;
   bulkCheckButton.disabled = true;
   bulkCheckButton.textContent = 'Processing...';
   bulkCheckButton.classList.add('loading');
-  
   bulkResults.innerHTML = '<p>Processing...</p>';
-  
+
   const rawInputText = bulkCheckInput.value.trim();
 
   setTimeout(() => {
     bulkCheckResults = [];
-    
-    // Extract emails
-    const emailRegex = /[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/g;
-    const extractedEmails = [...new Set(rawInputText.match(emailRegex) || [])]; // Use Set for unique emails
 
-    // Extract 6 to 8 digit numbers
-    // This regex ensures we match whole numbers of 6-8 digits, not parts of larger numbers.
-    const numberRegex = /(?<!\d)\b\d{6,8}\b(?!\d)/g;
-    const extractedNumbers = [...new Set(rawInputText.match(numberRegex) || [])]; // Use Set for unique numbers
+    const emailRegex = /[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/;
+    const numberRegex = /(?<!\d)\b\d{6,10}\b(?!\d)/;
 
-    // Combine all extracted identifiers
-    const identifiersToCheck = [...extractedEmails, ...extractedNumbers];
+    const lines = rawInputText.split(/\r?\n/);
+    const idWithMarkers = [];
 
-    if (identifiersToCheck.length === 0) {
-      bulkResults.innerHTML = '<p>No emails or 6-8 digit numbers found in the input. Please ensure your input contains valid identifiers.</p>';
+    lines.forEach(line => {
+      const original = line.trim();
+      if (!original) return;
+
+      let m = original.match(emailRegex);
+      if (!m) m = original.match(numberRegex);
+
+      if (m) {
+        const identifier = m[0];
+        const marker = original.replace(identifier, '').trim();
+        idWithMarkers.push({ identifier, marker });
+      }
+    });
+
+    const seen = new Map();
+    idWithMarkers.forEach(({identifier, marker}) => {
+      const key = identifier;
+      if (!seen.has(key)) {
+        seen.set(key, marker);
+      } else if (!seen.get(key) && marker) {
+        seen.set(key, marker);
+      }
+    });
+    const uniqueList = Array.from(seen.entries()).map(([identifier, marker]) => ({identifier, marker}));
+
+    if (uniqueList.length === 0) {
+      bulkResults.innerHTML = '<p>No emails or 6-10 digit numbers found in your input. Please ensure your input contains valid identifiers.</p>';
       bulkDownloadButton.style.display = 'none';
       bulkCheckButton.disabled = false;
       bulkCheckButton.textContent = 'Execute Bulk Check';
       bulkCheckButton.classList.remove('loading');
       isLoading = false;
+      updateBulkIdentifierFilterOptions();
+      updateBulkMarkerFilterOptions();
       return;
     }
 
-    // For each extracted identifier, check if it exists in the data
-    identifiersToCheck.forEach(identifier => {
-      // Check if we should use case-sensitive comparison
-      const isCaseSensitive = caseSensitive.checked;
-      
-      // Find matches in summary data
-      let matches = summaryData.filter(item => {
-        if (!item.identifier) return false; // Ensure identifier exists in the data record
-        
-        const itemIdentifier = String(item.identifier); // Convert to string for comparison
-        
-        if (isCaseSensitive) {
-          return itemIdentifier === identifier;
-        } else {
-          return itemIdentifier.toLowerCase() === identifier.toLowerCase();
-        }
-      });
-      
-      // Apply equity filters to the matches
-      const minEquityValue = parseFloat(bulkMinEquity.value) || null;
-      const maxEquityValue = parseFloat(bulkMaxEquity.value) || null;
-      
+    const useCaseSensitive = caseSensitive.checked;
+    if (!summaryLookup.size) {
+      buildSummaryLookup();
+    }
+
+    const minEquityParsed = bulkMinEquity.value ? parseFloat(bulkMinEquity.value) : null;
+    const maxEquityParsed = bulkMaxEquity.value ? parseFloat(bulkMaxEquity.value) : null;
+    const minBalanceParsed = bulkMinBalance.value ? parseFloat(bulkMinBalance.value) : null;
+    const maxBalanceParsed = bulkMaxBalance.value ? parseFloat(bulkMaxBalance.value) : null;
+
+    const minEquityValue = (minEquityParsed !== null && !Number.isNaN(minEquityParsed)) ? minEquityParsed : null;
+    const maxEquityValue = (maxEquityParsed !== null && !Number.isNaN(maxEquityParsed)) ? maxEquityParsed : null;
+    const minBalanceValue = (minBalanceParsed !== null && !Number.isNaN(minBalanceParsed)) ? minBalanceParsed : null;
+    const maxBalanceValue = (maxBalanceParsed !== null && !Number.isNaN(maxBalanceParsed)) ? maxBalanceParsed : null;
+
+    uniqueList.forEach(({identifier, marker}) => {
+      const normalizedIdentifier = identifier.toLowerCase();
+      const candidates = summaryLookup.get(normalizedIdentifier) || [];
+      let matches = useCaseSensitive
+        ? candidates.filter(item => item.identifier === identifier)
+        : [...candidates];
+
       if (minEquityValue !== null) {
-        matches = matches.filter(item => {
-          const equity = parseFloat(item.equity) || 0;
-          return equity >= minEquityValue;
-        });
+        matches = matches.filter(item => (item.equityValue !== null ? item.equityValue : 0) >= minEquityValue);
       }
-      
       if (maxEquityValue !== null) {
-        matches = matches.filter(item => {
-          const equity = parseFloat(item.equity) || 0;
-          return equity <= maxEquityValue;
-        });
+        matches = matches.filter(item => (item.equityValue !== null ? item.equityValue : 0) <= maxEquityValue);
       }
-      
-      // Apply balance filters to the matches
-      const minBalanceValue = parseFloat(bulkMinBalance.value) || null;
-      const maxBalanceValue = parseFloat(bulkMaxBalance.value) || null;
-      
+
       if (minBalanceValue !== null) {
-        matches = matches.filter(item => {
-          if (item.balance === null || item.balance === undefined) return false;
-          const balance = parseFloat(item.balance) || 0;
-          return balance >= minBalanceValue;
-        });
+        matches = matches.filter(item => (item.balanceValue !== null ? item.balanceValue : 0) >= minBalanceValue);
       }
-      
       if (maxBalanceValue !== null) {
-        matches = matches.filter(item => {
-          if (item.balance === null || item.balance === undefined) return false;
-          const balance = parseFloat(item.balance) || 0;
-          return balance <= maxBalanceValue;
-        });
+        matches = matches.filter(item => (item.balanceValue !== null ? item.balanceValue : 0) <= maxBalanceValue);
       }
-      
-      // Add result to bulk check results
+
       const result = {
-        identifier: identifier, // This is the identifier from the input text
+        identifier: identifier,
+        marker: marker || '',
         found: matches.length > 0,
         matches: matches.length,
-        records: matches // These are the full data records that matched
+        records: matches
       };
-      
       bulkCheckResults.push(result);
     });
-    
-    // Display results
+
+    updateBulkIdentifierFilterOptions(true);
+    updateBulkMarkerFilterOptions(true);
     displayBulkResults();
-    
-    // Enable download button
-    bulkDownloadButton.style.display = 'block';
-    
-    // Reset button state
     bulkCheckButton.disabled = false;
     bulkCheckButton.textContent = 'Execute Bulk Check';
     bulkCheckButton.classList.remove('loading');
     isLoading = false;
-  }, 100); // Small delay for UI update
+  }, 100);
 }
 
 // Display bulk check results (updated for dynamic columns)
 function displayBulkResults() {
-  // Filter results if show only matches is checked
-  let resultsToShow = bulkCheckResults;
-  if (showOnlyMatches.checked) {
-    resultsToShow = bulkCheckResults.filter(result => result.found);
-  }
-  
+  const resultsToShow = getFilteredBulkResults();
+
   if (resultsToShow.length === 0) {
     bulkResults.innerHTML = '<p>No matching records found based on your criteria.</p>';
     bulkDownloadButton.style.display = 'none';
     return;
   }
-  
-  // Build stats summary
+
+  const totalResults = resultsToShow.length;
+  const foundCount = resultsToShow.filter(result => result.found).length;
+  const notFoundCount = totalResults - foundCount;
+
+  const identifierFilterActive = bulkIdentifierFilter && !bulkIdentifierFilter.disabled && bulkIdentifierFilter.value;
+  const markerFilterActive = bulkMarkerFilter && !bulkMarkerFilter.disabled && bulkMarkerFilter.value;
+  const markerFilterLabel = markerFilterActive === '__EMPTY__' ? '[No Marker]' : markerFilterActive;
+
   let resultsHtml = `
     <div class="stats-container">
-      <strong>TOTAL CHECKED: ${bulkCheckResults.length}</strong> | 
-      FOUND: ${bulkCheckResults.filter(r => r.found).length} | 
-      NOT FOUND: ${bulkCheckResults.filter(r => !r.found).length}
+      <strong>RESULTS: ${totalResults}</strong> | 
+      FOUND: ${foundCount} | 
+      NOT FOUND: ${notFoundCount}
       ${bulkMinEquity.value ? ` | MIN EQUITY: ${bulkMinEquity.value}` : ''}
       ${bulkMaxEquity.value ? ` | MAX EQUITY: ${bulkMaxEquity.value}` : ''}
       ${bulkMinBalance.value ? ` | MIN BALANCE: ${bulkMinBalance.value}` : ''}
       ${bulkMaxBalance.value ? ` | MAX BALANCE: ${bulkMaxBalance.value}` : ''}
+      ${identifierFilterActive ? ` | IDENTIFIER FILTER: ${identifierFilterActive}` : ''}
+      ${markerFilterActive ? ` | MARKER FILTER: ${markerFilterLabel}` : ''}
+      ${bulkCheckResults.length !== totalResults ? ` | TOTAL LOADED: ${bulkCheckResults.length}` : ''}
     </div>
   `;
-  
-  // Get visible columns for the table
-  const orderedColumns = DEFAULT_VISIBLE_COLUMNS.filter(col => visibleColumns.has(col));
-  visibleColumns.forEach(col => {
-    if (!orderedColumns.includes(col)) {
-      orderedColumns.push(col);
-    }
-  });
-  
-  // Prepend 'Input Identifier' column to the ordered columns for the bulk check display
-  const displayColumns = ['Input Identifier', ...orderedColumns.map(col => col.charAt(0).toUpperCase() + col.slice(1).replace(/([A-Z])/g, ' $1'))];
 
-  // Create a table for results
+  const orderedColumns = getOrderedColumns();
+
   resultsHtml += `
-    <div class="table-container">
-      <table>
-        <thead>
-          <tr>
-            <th>Status</th>
+    <div class="table-wrapper" id="bulkTableWrapper">
+      <div class="table-slider">
+        <input type="range" class="scroll-sync-slider" min="0" max="0" value="0" step="1">
+      </div>
+      <div class="table-scroll table-scroll-body">
+        <table>
+          <thead>
+            <tr>
+              <th>Status</th>
+              <th>Input Identifier</th>
+              <th>Marker</th>
   `;
-  
-  displayColumns.forEach(colName => {
-    resultsHtml += `<th>${colName}</th>`;
+
+  orderedColumns.forEach(col => {
+    const displayName = getColumnLabel(col);
+    resultsHtml += `<th>${displayName}</th>`;
   });
-  
+
   resultsHtml += `
-          </tr>
-        </thead>
-        <tbody>
+            </tr>
+          </thead>
+          <tbody>
   `;
-  
-  // Add rows to the table
+
   resultsToShow.forEach((result, index) => {
     const rowClass = index % 2 === 0 ? '' : 'style="background-color: var(--table-stripe);"';
     const statusClass = result.found ? 'status-found' : 'status-not-found';
-    
+    const statusText = result.found ? 'FOUND' : 'NOT FOUND';
+    const identifierDisplay = result.identifier || '-';
+    const markerRaw = result.marker;
+    const markerDisplay = (markerRaw !== undefined && markerRaw !== null && String(markerRaw).trim() !== '') ? String(markerRaw).trim() : '-';
+
     if (result.found) {
-        result.records.forEach((record, recordIndex) => {
-            resultsHtml += `<tr ${rowClass}>`;
-            resultsHtml += `<td class="${statusClass}">${recordIndex === 0 ? result.identifier : ''}</td>`; // Display input identifier only once
-            
-            orderedColumns.forEach(colName => {
-                const value = record[colName];
-                const displayValue = (value !== null && value !== undefined) ? value : '-';
-                resultsHtml += `<td>${displayValue}</td>`;
-            });
-            resultsHtml += '</tr>';
-        });
-    } else {
+      result.records.forEach((record, recordIndex) => {
         resultsHtml += `<tr ${rowClass}>`;
-        resultsHtml += `<td class="${statusClass}">${result.identifier}</td>`;
+        resultsHtml += `<td class="${statusClass}">${recordIndex === 0 ? statusText : ''}</td>`;
+        resultsHtml += `<td>${recordIndex === 0 ? identifierDisplay : ''}</td>`;
+        resultsHtml += `<td>${recordIndex === 0 ? markerDisplay : ''}</td>`;
         orderedColumns.forEach(colName => {
-            resultsHtml += `<td>-</td>`; // No data found for this identifier
+          const value = record[colName];
+          const displayValue = (value !== null && value !== undefined) ? value : '-';
+          const isFlagged = isDisallowedValue(record, colName, value);
+          const cellClass = isFlagged ? ' class="invalid-value"' : '';
+          resultsHtml += `<td${cellClass}>${displayValue}</td>`;
         });
         resultsHtml += '</tr>';
+      });
+    } else {
+      resultsHtml += `<tr ${rowClass}>`;
+      resultsHtml += `<td class="${statusClass}">${statusText}</td>`;
+      resultsHtml += `<td>${identifierDisplay}</td>`;
+      resultsHtml += `<td>${markerDisplay}</td>`;
+      orderedColumns.forEach(() => {
+        resultsHtml += `<td>-</td>`;
+      });
+      resultsHtml += '</tr>';
     }
   });
-  
+
   resultsHtml += `
-        </tbody>
-      </table>
+          </tbody>
+        </table>
+      </div>
     </div>
   `;
-  
+
   bulkResults.innerHTML = resultsHtml;
+  setupTableScrollSync('bulkTableWrapper');
   bulkDownloadButton.style.display = 'block';
 }
+
 
 // Set up download functionality (updated for dynamic columns)
 downloadButton.addEventListener('click', function() {
@@ -2395,18 +2992,13 @@ downloadButton.addEventListener('click', function() {
   }
   
   // Get visible columns for export
-  const orderedColumns = DEFAULT_VISIBLE_COLUMNS.filter(col => visibleColumns.has(col));
-  visibleColumns.forEach(col => {
-    if (!orderedColumns.includes(col)) {
-      orderedColumns.push(col);
-    }
-  });
+  const orderedColumns = getOrderedColumns();
   
   // Prepare export data
   const exportData = filteredData.map(item => {
     const exportRow = {};
     orderedColumns.forEach(col => {
-      const displayName = col.charAt(0).toUpperCase() + col.slice(1).replace(/([A-Z])/g, ' $1');
+      const displayName = getColumnLabel(col);
       exportRow[displayName] = item[col] !== null && item[col] !== undefined ? item[col] : '';
     });
     return exportRow;
@@ -2465,6 +3057,11 @@ function init() {
   
   // Set up bulk check functionality
   setupBulkCheck();
+
+  // Initialize identifier filter dropdown
+  updateBulkIdentifierFilterOptions();
+  // Initialize marker filter dropdown
+  updateBulkMarkerFilterOptions();
   
   // Initialize visible columns
   DEFAULT_VISIBLE_COLUMNS.forEach(col => visibleColumns.add(col));
